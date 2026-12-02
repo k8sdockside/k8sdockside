@@ -113,10 +113,10 @@
     {
         "id": "trident",
         "name": "NetApp Trident",
-        "tagline": "ONTAP, Azure NetApp Files and Cloud Volumes as Kubernetes storage: backends, volumes, capacity and flow",
+        "tagline": "ONTAP, Azure NetApp Files and Cloud Volumes as Kubernetes storage: backends, volumes, cloning and Trident Protect",
         "category": "storage",
         "icon": "drive",
-        "description": "A verdict and three gauges for backends, controller and node plugins, provisioned capacity over time stacked by backend, the split by protocol, access mode and namespace, and every volume as a tile sized by its capacity, with Trident's own Prometheus metrics underneath when there is a Prometheus. Each TridentBackendConfig is joined to the backend Trident made of it, and a config that never became one is shown first with Trident's reason in full. A flow from storage class to backend to namespace, a sortable table of every volume, and which nodes can mount iSCSI, NVMe/TCP and FC. Panels on PersistentVolumeClaims, StorageClasses, Nodes and TridentBackendConfigs; can suspend a backend and switch Trident's debug logging.",
+        "description": "A verdict and three gauges for backends, controller and node plugins, provisioned capacity over time stacked by backend, the split by protocol, access mode and namespace, and every volume as a tile sized by its capacity, with Trident's own Prometheus metrics underneath when there is a Prometheus. Each TridentBackendConfig is joined to the backend Trident made of it, and a config that never became one is shown first with Trident's reason in full. A flow from storage class to backend to namespace, a sortable table of every volume, and which nodes can mount iSCSI, NVMe/TCP and FC. Panels on PersistentVolumeClaims, StorageClasses, Nodes and TridentBackendConfigs; any Trident claim can be cloned or snapshotted from its panel or the volume list. With Trident Protect installed, a Protection view shows which namespaces are covered and how old each application's newest recovery point is, and adds a vault, protects a namespace, snapshots, backs up, schedules and restores. Can suspend a backend and switch Trident's debug logging, and offers the ServiceMonitor when Prometheus is not scraping Trident.",
         "repo": "https://github.com/k8sdockside/trident.git",
         "author": "K8s Dockside",
         "authorUrl": "https://github.com/k8sdockside",
