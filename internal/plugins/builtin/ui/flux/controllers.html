@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+    <head>
+        <meta charset="utf-8" />
+        <title>Flux controllers</title>
+        <link rel="stylesheet" href="flux.css" />
+        <!-- The bridge to the app. Served by k8sdockside itself, always at this path. -->
+        <script src="/plugin-ui/_sdk/k8sdockside.js"></script>
+    </head>
+    <body class="page page-list">
+        <p id="error" class="banner error" hidden></p>
+
+        <header class="list-head">
+            <div class="list-title">
+                <h1>Controllers</h1>
+                <p id="subtitle" class="quiet">Flux is a handful of controllers, each reconciling its own kinds. When one is down, everything it reconciles stops.</p>
+            </div>
+        </header>
+
+        <section id="cards" class="controller-cards">
+            <div class="loading"><span class="pulse"></span><span>Reading Flux…</span></div>
+        </section>
+
+        <section id="charts" class="card" hidden></section>
+
+        <script src="model.js"></script>
+        <script src="kit.js"></script>
+        <script src="controllers.js"></script>
+    </body>
+</html>

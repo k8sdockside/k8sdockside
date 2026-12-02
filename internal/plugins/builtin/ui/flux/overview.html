@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+    <head>
+        <meta charset="utf-8" />
+        <title>Flux</title>
+        <link rel="stylesheet" href="flux.css" />
+        <!-- The bridge to the app. Served by k8sdockside itself, always at this path. -->
+        <script src="/plugin-ui/_sdk/k8sdockside.js"></script>
+    </head>
+    <body class="page page-overview">
+        <p id="error" class="banner error" hidden></p>
+
+        <!-- A verdict, what Flux is delivering, and every object at once. -->
+        <section id="hero" class="hero">
+            <div class="loading"><span class="pulse"></span><span>Looking for Flux…</span></div>
+        </section>
+
+        <section id="tiles" class="tiles" hidden></section>
+
+        <div id="columns" class="columns" hidden>
+            <section id="needs" class="card"></section>
+            <section id="activity" class="card"></section>
+        </div>
+
+        <section id="history" class="card" hidden></section>
+
+        <div id="lower" class="columns" hidden>
+            <section id="sources" class="card"></section>
+            <section id="managed" class="card"></section>
+        </div>
+
+        <section id="system" class="card" hidden></section>
+
+        <footer id="foot" class="foot" hidden></footer>
+
+        <!-- Classic scripts, not type="module": a sandboxed frame has an opaque
+             origin, so a module would be a cross-origin load. -->
+        <script src="model.js"></script>
+        <script src="kit.js"></script>
+        <script src="overview.js"></script>
+    </body>
+</html>

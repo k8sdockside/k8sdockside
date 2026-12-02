@@ -420,6 +420,39 @@
                 );
                 return { created };
             }
+            case 'actionAll': {
+                // One action on several objects, asked about once. The dialog
+                // names every object, so a yes covers exactly those. A delete
+                // is never run this way: each of its names has to be typed.
+                const id = text(params.id);
+                const spec = (p.actions ?? []).find((a) => a.id === id);
+                if (!spec) throw new Error(`${p.name} declares no action called "${id}"`);
+                if (spec.type === 'delete') throw new Error('a delete action runs on one object at a time');
+                const list = Array.isArray(params.targets) ? (params.targets as Record<string, unknown>[]) : [];
+                if (!list.length) throw new Error('name the objects to run this on: [{ namespace, name }]');
+                if (list.length > 100) throw new Error('at most 100 objects at a time');
+                const targets = list.map((t) => actionTarget(spec.kind, t && typeof t === 'object' ? t : {}));
+                const names = targets.map((t) => `${t.namespace ? `${t.namespace}/` : ''}${t.name}`);
+                const shown = names.slice(0, 25).join('\n') + (names.length > 25 ? `\n… and ${names.length - 25} more` : '');
+                const question = spec.confirm && targets.length === 1 ? spec.confirm.replaceAll('{name}', targets[0].name).replaceAll('{namespace}', targets[0].namespace) + '\n\n' : '';
+                const yes = await ask({
+                    title: `${p.name} wants to run ${spec.label} on ${targets.length} ${targets.length === 1 ? 'object' : 'objects'}`,
+                    target: targets[0],
+                    detail: `${question}${spec.label} —\n${shown}`,
+                    apply: `${spec.label} ${targets.length}`,
+                    danger: spec.tone === 'danger',
+                });
+                if (!yes) throw new Error('the action was declined');
+                const failed: { namespace: string; name: string; error: string }[] = [];
+                for (const t of targets) {
+                    try {
+                        await PluginService.RunAction(contextId, p.id, spec.id, t.namespace, t.name);
+                    } catch (err) {
+                        failed.push({ namespace: t.namespace, name: t.name, error: err instanceof Error ? err.message : String(err) });
+                    }
+                }
+                return { done: targets.length - failed.length, failed };
+            }
             case 'resize': {
                 // Sections only: a tab fills its pane whatever the page says.
                 const wanted = Number(params.height);

@@ -3,6 +3,7 @@ package kube
 import (
 	"context"
 	"fmt"
+	"strconv"
 	"strings"
 
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
@@ -76,10 +77,33 @@ func (p FieldPath) Value(u *unstructured.Unstructured) string {
 		}
 		return ""
 	}
-	if p == "" {
+	if p == "" || u == nil {
 		return ""
 	}
-	return nestedString(u, strings.Split(string(p), ".")...)
+	return scalarString(u, strings.Split(string(p), ".")...)
+}
+
+// scalarString reads a field as text: a string as it is, and a bool or a
+// number as JSON writes it, so `spec.suspend` reads "true" and `spec.replicas`
+// "3". A map, a list or a missing field is "". Without this a card or an
+// action condition could only test string fields, and Flux's spec.suspend,
+// KubeVirt's spec.running and the like would all read as absent.
+func scalarString(u *unstructured.Unstructured, fields ...string) string {
+	v, found, err := unstructured.NestedFieldNoCopy(u.Object, fields...)
+	if !found || err != nil {
+		return ""
+	}
+	switch t := v.(type) {
+	case string:
+		return t
+	case bool:
+		return strconv.FormatBool(t)
+	case int64:
+		return strconv.FormatInt(t, 10)
+	case float64:
+		return strconv.FormatFloat(t, 'f', -1, 64)
+	}
+	return ""
 }
 
 // Valid reports whether a path is one this app is willing to evaluate. It is

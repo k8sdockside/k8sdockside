@@ -163,7 +163,7 @@ through `window.k8sdockside`. Each call is a promise; a failure rejects with an
 | Where the page is | `ready()` — the cluster, the view, the kinds it may read, whether it may write, the theme, and what the manifest says about the plugin |
 | Reading | `list({ kind, namespace?, selector? })`, `get({ kind, namespace, name })`, `watch(query, onItems)`, `namespaces()`, `object()` in a panel |
 | The overview | `summary()` — whether the cluster has what `requires` names; `charts({ minutes })` — the plugin's Prometheus charts as numbers |
-| Changing | `patch({ kind, namespace, name, patch })`, `create({ kind, namespace, object })`, `run(actionId, ref)` — the user sees each one and confirms it |
+| Changing | `patch({ kind, namespace, name, patch })`, `create({ kind, namespace, object })`, `run(actionId, ref)`, `runAll(actionId, refs)` — the user sees each one and confirms it (`runAll` asks once, naming every object) |
 | Moving around the app | `open(ref)`, `openView(id)`, `edit(ref)`, `logs(ref)`, `openUrl(url)` |
 | Staying in step | `on('theme', fn)`, `on('datetime', fn)`, `resize(height)` in a panel |
 | Dates and times | `format.date(when)`, `format.time(when)`, `format.dateTime(when)`, `format.age(when)`, `format.moment(when)` — written the way the user chose in **Settings → Dates and times**, as the app writes them (0.1.10 and newer; check it exists) |
@@ -488,4 +488,4 @@ from repository**, with no change needed here unless its address moves.
 | [k8sdockside/vitistack](https://github.com/k8sdockside/vitistack) | TypeScript: an SVG node graph with a layout of its own, several views that hand each other an object through `storage`, panels on its own kinds and on another plugin's, actions, and `patch` behind buttons. |
 | [k8sdockside/metallb](https://github.com/k8sdockside/metallb) | Plain JavaScript: an overview of its own, views and panels. |
 | [k8sdockside/certmanager](https://github.com/k8sdockside/certmanager) | Plain JavaScript: panels on built-in kinds (Ingresses, Gateways), charts on objects. |
-| [`internal/plugins/builtin/`](../internal/plugins/builtin/) | The built-ins, in the same format: `flux.json` is JSON only; `argocd.json` has actions, a board and a panel; `prometheus.json` has every kind of chart. |
+| [`internal/plugins/builtin/`](../internal/plugins/builtin/) | The built-ins, in the same format: `argocd.json` and `flux.json` have actions, an overview, a view and panels of their own; `prometheus.json` has every kind of chart. |

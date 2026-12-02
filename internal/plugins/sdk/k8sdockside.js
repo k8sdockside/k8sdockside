@@ -688,6 +688,17 @@
             return call('action', Object.assign({}, ref || {}, { id: actionId }));
         },
 
+        /**
+         * Runs one of the plugin's actions on several objects, asking the user
+         * once: the dialog lists every object. Resolves with { done, failed },
+         * where failed is [{ namespace, name, error }]. Rejects if they decline.
+         * Not for a delete action, which has to be typed out one object at a
+         * time.
+         */
+        runAll: function (actionId, refs) {
+            return call('actionAll', { id: actionId, targets: refs || [] });
+        },
+
         /** Sets a section's height by hand, for a page that lays itself out oddly. */
         resize: function (height) {
             return call('resize', { height: height });

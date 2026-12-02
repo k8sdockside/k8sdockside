@@ -7,6 +7,7 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/k8sdockside/k8sdockside/internal/addons"
 	"github.com/k8sdockside/k8sdockside/internal/kube"
@@ -82,7 +83,8 @@ type Condition struct {
 }
 
 // Request is the one call an action makes. Strings anywhere inside Patch, Body
-// and Object may use {name} and {namespace}, which are the object's.
+// and Object may use {name} and {namespace}, which are the object's, and
+// {now}, the time the action runs.
 type Request struct {
 	// Type is RequestPatch, RequestSubresource, RequestCreate or RequestDelete.
 	Type string `json:"type"`
@@ -423,9 +425,17 @@ func (a Action) Offer(p Plugin, namespace, name string) Offered {
 	}
 }
 
-// Vars are what an action's strings may refer to.
+// Vars are what an action's strings may refer to. {now} is the moment the
+// action is offered or run, in RFC 3339 with nanoseconds: a patch that has to
+// differ from the last one to mean anything -- Flux's
+// reconcile.fluxcd.io/requestedAt, a rollout's restartedAt -- gets a new value
+// on every press.
 func Vars(namespace, name string) map[string]string {
-	return map[string]string{"{name}": name, "{namespace}": namespace}
+	return map[string]string{
+		"{name}":      name,
+		"{namespace}": namespace,
+		"{now}":       time.Now().UTC().Format(time.RFC3339Nano),
+	}
 }
 
 func expandString(s string, vars map[string]string) string {

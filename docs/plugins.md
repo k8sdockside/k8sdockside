@@ -83,6 +83,7 @@ definitions.
 | Longhorn | Storage | K8s Dockside | [k8sdockside/longhorn](https://github.com/k8sdockside/longhorn) | `crd:volumes.longhorn.io` |
 | Rook Ceph | Storage | K8s Dockside | [k8sdockside/rookceph](https://github.com/k8sdockside/rookceph) | `crd:cephclusters.ceph.rook.io` |
 | CloudNativePG | Storage | K8s Dockside | [k8sdockside/cnpg](https://github.com/k8sdockside/cnpg) | `crd:clusters.postgresql.cnpg.io` |
+| NetApp Trident | Storage | K8s Dockside | [k8sdockside/trident](https://github.com/k8sdockside/trident) | `crd:tridentbackends.trident.netapp.io` |
 | MetalLB | Networking | K8s Dockside | [k8sdockside/metallb](https://github.com/k8sdockside/metallb) | `crd:ipaddresspools.metallb.io` |
 | Envoy Gateway | Networking | K8s Dockside | [k8sdockside/envoy](https://github.com/k8sdockside/envoy) | `crd:envoyproxies.gateway.envoyproxy.io` |
 | Gateway API | Networking | K8s Dockside | [k8sdockside/gatewayapi](https://github.com/k8sdockside/gatewayapi) | `crd:gateways.gateway.networking.k8s.io` |
@@ -315,6 +316,11 @@ a dotted path cannot reach into a list. It is not a query language: a plugin fil
 comes from outside the app, and "an address" is a much smaller thing to accept
 than "an expression". A path that is not one of these two shapes is refused when
 the file is read.
+
+A path reads a string as it is, and a bool or a number as JSON writes it:
+`spec.suspend` reads `true` or `false`, and `spec.replicas` reads `3`. A map or a
+list has no single value, and reads as absent. Before 0.2.2, only strings were
+read.
 
 Objects whose field is absent are counted in their own bucket, shown as *no
 status yet* — a resource that has not been reconciled has no status at all, and
@@ -879,7 +885,11 @@ the rest of the manifest, so a built-in plugin can have them too:
 | `delete` | Deletes the object, as `kubectl delete` would. It is not drawn on the app's own action bar, which has a Delete of its own: it is for the plugin's pages, through `run()`, where the user has to type the object's name before it goes. |
 
 Strings anywhere in `patch`, `body` and `object` may use `{name}` and
-`{namespace}`.
+`{namespace}`, and `{now}`: the time the button is pressed, in RFC 3339. A
+patch that only means something when it changes, such as Flux's
+`reconcile.fluxcd.io/requestedAt` annotation, takes `{now}`. It has a new value
+on every press. Only an app from 0.2.2 on fills it in; an older one writes
+`{now}` as it is.
 
 What the button sends is read from the manifest by the backend: the webview only
 says *which* action on *which* object, so a button does what the file says and
@@ -916,6 +926,7 @@ The page gets these on top of the calls above:
 | `object()` | The object the section is drawn for, read live. |
 | `actions(ref?)` | Which of this plugin's actions are offered on the object right now — for drawing a button group of its own. |
 | `run(actionId, ref?)` | Runs one of the plugin's declared actions on the object. The app asks the user first, **every time**, since the click came from inside the page. |
+| `runAll(actionId, refs)` | Runs one declared action on up to 100 objects, behind **one** question that names every one of them. Resolves `{ done, failed }`; one that fails does not stop the rest. Refused for a `delete` action, whose names have to be typed one at a time. From 0.2.2; test for it. |
 | `resize(height)` | Sets the height by hand. |
 | `ui.section({ id?, title, count?, by?, what?, open?, boxed?, parent? })` | A block with a heading that folds it away: `{ root, body, actions, setTitle, setCount, isFolded, setFolded, onToggle }`. Put the block's contents in `body` and any buttons in `actions`. It is drawn exactly as the app's own sections are, and its fold is remembered with theirs, for every object on every cluster. Use it for every titled block a panel has, so a panel reads like the rest of the details view. `open: false` starts it folded. K8s Dockside 0.1.36 and newer: check `k8sdockside.ui` exists. |
 
@@ -1103,7 +1114,26 @@ reading as worked examples:
   separate cards over the same kind, and a view of a *built-in* kind narrowed
   by a label selector.
 - **`flux.json`** — thirteen views over five API groups, all summarised through
-  the one `status.conditions[Ready]` path every Flux controller answers on.
+  the one `status.conditions[Ready]` path every Flux controller answers on. Its
+  pages are in `builtin/ui/flux/`: *Kustomizations*, *Helm releases* and
+  *Sources* views (one page, `list.html`: each object as a row with what it
+  applied, released or fetched, its state, and Reconcile, Suspend and Resume
+  for the row or a whole selection through `runAll`), a *Controllers* view
+  (each controller's pods, restarts, logs, settings, and its CPU and memory),
+  its own overview (a verdict, every
+  Kustomization, Helm release and source as a square coloured by state, ready
+  rings per kind, what needs you with the button that fixes it, Flux's events,
+  a delivery timeline of fetches, applies and releases over a day, a week or a
+  month, the sources and what they feed, what the Kustomizations keep in place
+  by kind, the controllers and the charts), a *Delivery map* view (sources,
+  Kustomizations and Helm releases as a graph ordered by what each reads,
+  waits for and was applied by, so a failure and everything stuck behind it
+  can be seen at once), and a panel on every Kustomization, Helm release and
+  source. Reconcile, Suspend and Resume are
+  [on the action bar](#buttons-on-an-object) of each reconcilable kind, plus
+  Force upgrade and Reset retries on a failing or stalled Helm release.
+  Reconcile uses `{now}`, and Suspend and Resume test the boolean
+  `spec.suspend`.
 - **`prometheus.json`** — the Prometheus Operator's CRDs, plus every chart in the
   app: CPU, memory and network per pod; CPU, memory and pod count per node; and
   cluster CPU, memory, pods by phase and API server request rate on the

@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+    <head>
+        <meta charset="utf-8" />
+        <title>Flux</title>
+        <link rel="stylesheet" href="flux.css" />
+        <!-- The bridge to the app. Served by k8sdockside itself, always at this path. -->
+        <script src="/plugin-ui/_sdk/k8sdockside.js"></script>
+    </head>
+    <!-- One page for the Kustomizations, Helm releases and Sources views: which
+         one it is drawing comes from the view it was opened as. -->
+    <body class="page page-list">
+        <p id="error" class="banner error" hidden></p>
+
+        <header class="list-head">
+            <div class="list-title">
+                <h1 id="title">Flux</h1>
+                <p id="subtitle" class="quiet"></p>
+            </div>
+            <div id="bulk" class="bulk"></div>
+        </header>
+
+        <section id="summary" class="summary">
+            <div class="loading"><span class="pulse"></span><span>Reading Flux…</span></div>
+        </section>
+
+        <div class="filters">
+            <label class="search">
+                <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14z" /><path d="M20 20l-4-4" /></svg>
+                <input id="q" type="search" placeholder="Find by name, path or chart" aria-label="Find" />
+            </label>
+            <select id="ns" aria-label="Namespace"><option value="">All namespaces</option></select>
+            <select id="sort" aria-label="Sort by"></select>
+            <span id="shown" class="faint small"></span>
+        </div>
+
+        <div id="rows" class="rows" role="list"></div>
+
+        <script src="model.js"></script>
+        <script src="kit.js"></script>
+        <script src="list.js"></script>
+    </body>
+</html>

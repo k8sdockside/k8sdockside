@@ -137,8 +137,10 @@ func TestAnOwnOverviewIsCheckedWhenRead(t *testing.T) {
 
 // A plugin without one keeps the generated page.
 func TestTheGeneratedOverviewIsNotCustom(t *testing.T) {
-	cat := Load(t.TempDir(), nil, nil)
-	got, err := cat.ResolveKind("plugin:flux/overview")
+	dir := t.TempDir()
+	write(t, dir, "plain.json", `{"id": "plain", "name": "Plain", "views": [{"id": "pods", "kind": "pods"}]}`)
+	cat := Load(dir, nil, nil)
+	got, err := cat.ResolveKind("plugin:plain/overview")
 	if err != nil {
 		t.Fatal(err)
 	}

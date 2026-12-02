@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 )
@@ -139,6 +140,21 @@ func TestExpandFillsOnlyStrings(t *testing.T) {
 	labels := got["metadata"].(map[string]any)["labels"].(map[string]any)
 	if _, kept := labels["{name}"]; !kept {
 		t.Errorf("labels = %v, want the key left as written", labels)
+	}
+}
+
+// {now} has to be a new value on every press: Flux reads a changed
+// reconcile.fluxcd.io/requestedAt as "reconcile again", and an unchanged one as
+// nothing at all.
+func TestExpandFillsNowWithTheTime(t *testing.T) {
+	before := time.Now().UTC()
+	got := Expand(map[string]any{"at": "{now}"}, Vars("ns", "web")).(map[string]any)
+	at, err := time.Parse(time.RFC3339Nano, got["at"].(string))
+	if err != nil {
+		t.Fatalf("{now} = %q, not RFC 3339: %v", got["at"], err)
+	}
+	if at.Before(before.Add(-time.Second)) || at.After(time.Now().Add(time.Second)) {
+		t.Errorf("{now} = %v, want about %v", at, before)
 	}
 }
 

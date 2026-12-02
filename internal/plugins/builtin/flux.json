@@ -19,7 +19,7 @@
             "url": "https://github.com/fluxcd/flux2"
         }
     ],
-    "description": "Flux is a set of controllers that each reconcile one kind of thing: a source fetches, a Kustomization or HelmRelease applies. Every one of them answers the same question the same way \u2014 the Ready condition \u2014 so a red row here is a controller telling you why it has stopped.",
+    "description": "Flux is a set of controllers that each reconcile one kind of thing: a source fetches an artifact from Git, an OCI registry, a Helm repository or a bucket, and a Kustomization or HelmRelease applies it. Every one of them answers the same question the same way, with the Ready condition. The overview leads with a verdict and what needs you. The Kustomizations, Helm releases and Sources views show each object with what it applied, released or fetched, with buttons for one or a whole selection; the Controllers view shows Flux's own pods. The delivery map shows which source feeds what, and what waits on what. Every Kustomization, HelmRelease and source has a panel with its revision, its dependencies and what it applied, plus buttons to reconcile, suspend and resume it.",
     "requires": [
         {
             "kind": "crd:kustomizations.kustomize.toolkit.fluxcd.io",
@@ -40,42 +40,67 @@
             "optional": true
         }
     ],
+    "ui": {
+        "kinds": [
+            "deployments",
+            "pods",
+            "events"
+        ]
+    },
+    "overview": {
+        "entry": "overview.html"
+    },
     "views": [
+        {
+            "id": "map",
+            "label": "Delivery map",
+            "icon": "graph",
+            "type": "custom",
+            "entry": "map.html",
+            "focus": {
+                "kind": "crd:kustomizations.kustomize.toolkit.fluxcd.io",
+                "hash": "selected=Kustomization/{namespace}/{name}"
+            }
+        },
         {
             "id": "kustomizations",
             "label": "Kustomizations",
             "icon": "layers",
-            "kind": "crd:kustomizations.kustomize.toolkit.fluxcd.io"
+            "type": "custom",
+            "entry": "list.html"
         },
         {
             "id": "helmreleases",
             "label": "Helm Releases",
             "icon": "helm",
-            "kind": "crd:helmreleases.helm.toolkit.fluxcd.io"
+            "type": "custom",
+            "entry": "list.html"
         },
         {
-            "id": "gitrepositories",
-            "label": "Git Repositories",
+            "id": "sources",
+            "label": "Sources",
             "icon": "link",
-            "kind": "crd:gitrepositories.source.toolkit.fluxcd.io"
+            "type": "custom",
+            "entry": "list.html"
         },
         {
-            "id": "ocirepositories",
-            "label": "OCI Repositories",
-            "icon": "box",
-            "kind": "crd:ocirepositories.source.toolkit.fluxcd.io"
-        },
-        {
-            "id": "helmrepositories",
-            "label": "Helm Repositories",
-            "icon": "helm",
-            "kind": "crd:helmrepositories.source.toolkit.fluxcd.io"
+            "id": "controllers",
+            "label": "Controllers",
+            "icon": "server",
+            "type": "custom",
+            "entry": "controllers.html"
         },
         {
             "id": "helmcharts",
             "label": "Helm Charts",
             "icon": "file",
             "kind": "crd:helmcharts.source.toolkit.fluxcd.io"
+        },
+        {
+            "id": "buckets",
+            "label": "Buckets",
+            "icon": "database",
+            "kind": "crd:buckets.source.toolkit.fluxcd.io"
         },
         {
             "id": "imagepolicies",
@@ -112,13 +137,6 @@
             "label": "Receivers",
             "icon": "webhook",
             "kind": "crd:receivers.notification.toolkit.fluxcd.io"
-        },
-        {
-            "id": "controllers",
-            "label": "Flux's own controllers",
-            "icon": "server",
-            "kind": "deployments",
-            "selector": "app.kubernetes.io/part-of=flux"
         }
     ],
     "cards": [
@@ -181,6 +199,771 @@
             "legend": "kind",
             "description": "Median time a reconciliation takes, by kind.",
             "query": "histogram_quantile(0.5, sum by (kind, le) (rate(gotk_reconcile_duration_seconds_bucket[5m])))"
+        },
+        {
+            "id": "reconcile-failing",
+            "label": "Not ready, by kind",
+            "attach": "overview",
+            "unit": "count",
+            "legend": "kind",
+            "description": "Resources whose Ready condition is False, from the gotk metrics.",
+            "query": "sum by (kind) (gotk_reconcile_condition{type=\"Ready\",status=\"False\"})"
+        },
+        {
+            "id": "reconcile-rate",
+            "label": "Reconciliations per second",
+            "attach": "overview",
+            "unit": "ops/s",
+            "legend": "controller",
+            "description": "How busy each Flux controller is, from controller-runtime.",
+            "query": "sum by (controller) (rate(controller_runtime_reconcile_total{controller=~\".*(kustomization|helmrelease|gitrepository|ocirepository|helmrepository|helmchart|bucket|imagerepository|imagepolicy|imageupdateautomation).*\"}[5m]))"
+        },
+        {
+            "id": "controller-cpu",
+            "label": "CPU",
+            "attach": "overview",
+            "unit": "cores",
+            "legend": "pod",
+            "description": "Cores each Flux controller pod uses, averaged over five minutes.",
+            "query": "sum by (pod) (rate(container_cpu_usage_seconds_total{container=\"manager\",pod=~\"(source|kustomize|helm|notification|image-reflector|image-automation)-controller-.*\"}[5m]))"
+        },
+        {
+            "id": "controller-memory",
+            "label": "Memory",
+            "attach": "overview",
+            "unit": "bytes",
+            "legend": "pod",
+            "description": "Working set of each Flux controller pod.",
+            "query": "sum by (pod) (container_memory_working_set_bytes{container=\"manager\",pod=~\"(source|kustomize|helm|notification|image-reflector|image-automation)-controller-.*\"})"
+        }
+    ],
+    "actions": [
+        {
+            "id": "reconcile-ks",
+            "label": "Reconcile",
+            "icon": "refresh",
+            "kind": "crd:kustomizations.kustomize.toolkit.fluxcd.io",
+            "done": "Asked Flux to reconcile {name}",
+            "when": [
+                {
+                    "field": "spec.suspend",
+                    "notIn": [
+                        "true"
+                    ]
+                }
+            ],
+            "request": {
+                "type": "patch",
+                "patch": {
+                    "metadata": {
+                        "annotations": {
+                            "reconcile.fluxcd.io/requestedAt": "{now}"
+                        }
+                    }
+                }
+            }
+        },
+        {
+            "id": "reconcile-hr",
+            "label": "Reconcile",
+            "icon": "refresh",
+            "kind": "crd:helmreleases.helm.toolkit.fluxcd.io",
+            "done": "Asked Flux to reconcile {name}",
+            "when": [
+                {
+                    "field": "spec.suspend",
+                    "notIn": [
+                        "true"
+                    ]
+                }
+            ],
+            "request": {
+                "type": "patch",
+                "patch": {
+                    "metadata": {
+                        "annotations": {
+                            "reconcile.fluxcd.io/requestedAt": "{now}"
+                        }
+                    }
+                }
+            }
+        },
+        {
+            "id": "reconcile-git",
+            "label": "Reconcile",
+            "icon": "refresh",
+            "kind": "crd:gitrepositories.source.toolkit.fluxcd.io",
+            "done": "Asked Flux to reconcile {name}",
+            "when": [
+                {
+                    "field": "spec.suspend",
+                    "notIn": [
+                        "true"
+                    ]
+                }
+            ],
+            "request": {
+                "type": "patch",
+                "patch": {
+                    "metadata": {
+                        "annotations": {
+                            "reconcile.fluxcd.io/requestedAt": "{now}"
+                        }
+                    }
+                }
+            }
+        },
+        {
+            "id": "reconcile-oci",
+            "label": "Reconcile",
+            "icon": "refresh",
+            "kind": "crd:ocirepositories.source.toolkit.fluxcd.io",
+            "done": "Asked Flux to reconcile {name}",
+            "when": [
+                {
+                    "field": "spec.suspend",
+                    "notIn": [
+                        "true"
+                    ]
+                }
+            ],
+            "request": {
+                "type": "patch",
+                "patch": {
+                    "metadata": {
+                        "annotations": {
+                            "reconcile.fluxcd.io/requestedAt": "{now}"
+                        }
+                    }
+                }
+            }
+        },
+        {
+            "id": "reconcile-helmrepo",
+            "label": "Reconcile",
+            "icon": "refresh",
+            "kind": "crd:helmrepositories.source.toolkit.fluxcd.io",
+            "done": "Asked Flux to reconcile {name}",
+            "when": [
+                {
+                    "field": "spec.suspend",
+                    "notIn": [
+                        "true"
+                    ]
+                }
+            ],
+            "request": {
+                "type": "patch",
+                "patch": {
+                    "metadata": {
+                        "annotations": {
+                            "reconcile.fluxcd.io/requestedAt": "{now}"
+                        }
+                    }
+                }
+            }
+        },
+        {
+            "id": "reconcile-bucket",
+            "label": "Reconcile",
+            "icon": "refresh",
+            "kind": "crd:buckets.source.toolkit.fluxcd.io",
+            "done": "Asked Flux to reconcile {name}",
+            "when": [
+                {
+                    "field": "spec.suspend",
+                    "notIn": [
+                        "true"
+                    ]
+                }
+            ],
+            "request": {
+                "type": "patch",
+                "patch": {
+                    "metadata": {
+                        "annotations": {
+                            "reconcile.fluxcd.io/requestedAt": "{now}"
+                        }
+                    }
+                }
+            }
+        },
+        {
+            "id": "reconcile-imgrepo",
+            "label": "Reconcile",
+            "icon": "refresh",
+            "kind": "crd:imagerepositories.image.toolkit.fluxcd.io",
+            "done": "Asked Flux to reconcile {name}",
+            "when": [
+                {
+                    "field": "spec.suspend",
+                    "notIn": [
+                        "true"
+                    ]
+                }
+            ],
+            "request": {
+                "type": "patch",
+                "patch": {
+                    "metadata": {
+                        "annotations": {
+                            "reconcile.fluxcd.io/requestedAt": "{now}"
+                        }
+                    }
+                }
+            }
+        },
+        {
+            "id": "reconcile-iua",
+            "label": "Reconcile",
+            "icon": "refresh",
+            "kind": "crd:imageupdateautomations.image.toolkit.fluxcd.io",
+            "done": "Asked Flux to reconcile {name}",
+            "when": [
+                {
+                    "field": "spec.suspend",
+                    "notIn": [
+                        "true"
+                    ]
+                }
+            ],
+            "request": {
+                "type": "patch",
+                "patch": {
+                    "metadata": {
+                        "annotations": {
+                            "reconcile.fluxcd.io/requestedAt": "{now}"
+                        }
+                    }
+                }
+            }
+        },
+        {
+            "id": "force-hr",
+            "label": "Force upgrade",
+            "icon": "forward",
+            "kind": "crd:helmreleases.helm.toolkit.fluxcd.io",
+            "tone": "danger",
+            "confirm": "Force {name}? Helm replaces the release’s resources rather than patching them, even though the last attempt failed.",
+            "done": "Asked Flux to force {name}",
+            "when": [
+                {
+                    "field": "status.conditions[Ready]",
+                    "in": [
+                        "False"
+                    ]
+                },
+                {
+                    "field": "spec.suspend",
+                    "notIn": [
+                        "true"
+                    ]
+                }
+            ],
+            "request": {
+                "type": "patch",
+                "patch": {
+                    "metadata": {
+                        "annotations": {
+                            "reconcile.fluxcd.io/requestedAt": "{now}",
+                            "reconcile.fluxcd.io/forceAt": "{now}"
+                        }
+                    }
+                }
+            }
+        },
+        {
+            "id": "reset-hr",
+            "label": "Reset retries",
+            "icon": "undo",
+            "kind": "crd:helmreleases.helm.toolkit.fluxcd.io",
+            "confirm": "Reset {name}’s failure count? Flux has stopped retrying it; this lets it try the install or upgrade again.",
+            "done": "Asked Flux to retry {name}",
+            "when": [
+                {
+                    "field": "status.conditions[Stalled]",
+                    "in": [
+                        "True"
+                    ]
+                },
+                {
+                    "field": "spec.suspend",
+                    "notIn": [
+                        "true"
+                    ]
+                }
+            ],
+            "request": {
+                "type": "patch",
+                "patch": {
+                    "metadata": {
+                        "annotations": {
+                            "reconcile.fluxcd.io/requestedAt": "{now}",
+                            "reconcile.fluxcd.io/resetAt": "{now}"
+                        }
+                    }
+                }
+            }
+        },
+        {
+            "id": "suspend-ks",
+            "label": "Suspend",
+            "icon": "pause",
+            "kind": "crd:kustomizations.kustomize.toolkit.fluxcd.io",
+            "confirm": "Suspend {name}? Flux stops reconciling this Kustomization until it is resumed. Nothing it has already applied is removed.",
+            "done": "{name} suspended",
+            "when": [
+                {
+                    "field": "spec.suspend",
+                    "notIn": [
+                        "true"
+                    ]
+                }
+            ],
+            "request": {
+                "type": "patch",
+                "patch": {
+                    "spec": {
+                        "suspend": true
+                    }
+                }
+            }
+        },
+        {
+            "id": "resume-ks",
+            "label": "Resume",
+            "icon": "play",
+            "kind": "crd:kustomizations.kustomize.toolkit.fluxcd.io",
+            "done": "{name} resumed",
+            "when": [
+                {
+                    "field": "spec.suspend",
+                    "in": [
+                        "true"
+                    ]
+                }
+            ],
+            "request": {
+                "type": "patch",
+                "patch": {
+                    "spec": {
+                        "suspend": false
+                    },
+                    "metadata": {
+                        "annotations": {
+                            "reconcile.fluxcd.io/requestedAt": "{now}"
+                        }
+                    }
+                }
+            }
+        },
+        {
+            "id": "suspend-hr",
+            "label": "Suspend",
+            "icon": "pause",
+            "kind": "crd:helmreleases.helm.toolkit.fluxcd.io",
+            "confirm": "Suspend {name}? Flux stops reconciling this HelmRelease until it is resumed. Nothing it has already applied is removed.",
+            "done": "{name} suspended",
+            "when": [
+                {
+                    "field": "spec.suspend",
+                    "notIn": [
+                        "true"
+                    ]
+                }
+            ],
+            "request": {
+                "type": "patch",
+                "patch": {
+                    "spec": {
+                        "suspend": true
+                    }
+                }
+            }
+        },
+        {
+            "id": "resume-hr",
+            "label": "Resume",
+            "icon": "play",
+            "kind": "crd:helmreleases.helm.toolkit.fluxcd.io",
+            "done": "{name} resumed",
+            "when": [
+                {
+                    "field": "spec.suspend",
+                    "in": [
+                        "true"
+                    ]
+                }
+            ],
+            "request": {
+                "type": "patch",
+                "patch": {
+                    "spec": {
+                        "suspend": false
+                    },
+                    "metadata": {
+                        "annotations": {
+                            "reconcile.fluxcd.io/requestedAt": "{now}"
+                        }
+                    }
+                }
+            }
+        },
+        {
+            "id": "suspend-git",
+            "label": "Suspend",
+            "icon": "pause",
+            "kind": "crd:gitrepositories.source.toolkit.fluxcd.io",
+            "confirm": "Suspend {name}? Flux stops reconciling this GitRepository until it is resumed. Nothing it has already applied is removed.",
+            "done": "{name} suspended",
+            "when": [
+                {
+                    "field": "spec.suspend",
+                    "notIn": [
+                        "true"
+                    ]
+                }
+            ],
+            "request": {
+                "type": "patch",
+                "patch": {
+                    "spec": {
+                        "suspend": true
+                    }
+                }
+            }
+        },
+        {
+            "id": "resume-git",
+            "label": "Resume",
+            "icon": "play",
+            "kind": "crd:gitrepositories.source.toolkit.fluxcd.io",
+            "done": "{name} resumed",
+            "when": [
+                {
+                    "field": "spec.suspend",
+                    "in": [
+                        "true"
+                    ]
+                }
+            ],
+            "request": {
+                "type": "patch",
+                "patch": {
+                    "spec": {
+                        "suspend": false
+                    },
+                    "metadata": {
+                        "annotations": {
+                            "reconcile.fluxcd.io/requestedAt": "{now}"
+                        }
+                    }
+                }
+            }
+        },
+        {
+            "id": "suspend-oci",
+            "label": "Suspend",
+            "icon": "pause",
+            "kind": "crd:ocirepositories.source.toolkit.fluxcd.io",
+            "confirm": "Suspend {name}? Flux stops reconciling this OCIRepository until it is resumed. Nothing it has already applied is removed.",
+            "done": "{name} suspended",
+            "when": [
+                {
+                    "field": "spec.suspend",
+                    "notIn": [
+                        "true"
+                    ]
+                }
+            ],
+            "request": {
+                "type": "patch",
+                "patch": {
+                    "spec": {
+                        "suspend": true
+                    }
+                }
+            }
+        },
+        {
+            "id": "resume-oci",
+            "label": "Resume",
+            "icon": "play",
+            "kind": "crd:ocirepositories.source.toolkit.fluxcd.io",
+            "done": "{name} resumed",
+            "when": [
+                {
+                    "field": "spec.suspend",
+                    "in": [
+                        "true"
+                    ]
+                }
+            ],
+            "request": {
+                "type": "patch",
+                "patch": {
+                    "spec": {
+                        "suspend": false
+                    },
+                    "metadata": {
+                        "annotations": {
+                            "reconcile.fluxcd.io/requestedAt": "{now}"
+                        }
+                    }
+                }
+            }
+        },
+        {
+            "id": "suspend-helmrepo",
+            "label": "Suspend",
+            "icon": "pause",
+            "kind": "crd:helmrepositories.source.toolkit.fluxcd.io",
+            "confirm": "Suspend {name}? Flux stops reconciling this HelmRepository until it is resumed. Nothing it has already applied is removed.",
+            "done": "{name} suspended",
+            "when": [
+                {
+                    "field": "spec.suspend",
+                    "notIn": [
+                        "true"
+                    ]
+                }
+            ],
+            "request": {
+                "type": "patch",
+                "patch": {
+                    "spec": {
+                        "suspend": true
+                    }
+                }
+            }
+        },
+        {
+            "id": "resume-helmrepo",
+            "label": "Resume",
+            "icon": "play",
+            "kind": "crd:helmrepositories.source.toolkit.fluxcd.io",
+            "done": "{name} resumed",
+            "when": [
+                {
+                    "field": "spec.suspend",
+                    "in": [
+                        "true"
+                    ]
+                }
+            ],
+            "request": {
+                "type": "patch",
+                "patch": {
+                    "spec": {
+                        "suspend": false
+                    },
+                    "metadata": {
+                        "annotations": {
+                            "reconcile.fluxcd.io/requestedAt": "{now}"
+                        }
+                    }
+                }
+            }
+        },
+        {
+            "id": "suspend-bucket",
+            "label": "Suspend",
+            "icon": "pause",
+            "kind": "crd:buckets.source.toolkit.fluxcd.io",
+            "confirm": "Suspend {name}? Flux stops reconciling this Bucket until it is resumed. Nothing it has already applied is removed.",
+            "done": "{name} suspended",
+            "when": [
+                {
+                    "field": "spec.suspend",
+                    "notIn": [
+                        "true"
+                    ]
+                }
+            ],
+            "request": {
+                "type": "patch",
+                "patch": {
+                    "spec": {
+                        "suspend": true
+                    }
+                }
+            }
+        },
+        {
+            "id": "resume-bucket",
+            "label": "Resume",
+            "icon": "play",
+            "kind": "crd:buckets.source.toolkit.fluxcd.io",
+            "done": "{name} resumed",
+            "when": [
+                {
+                    "field": "spec.suspend",
+                    "in": [
+                        "true"
+                    ]
+                }
+            ],
+            "request": {
+                "type": "patch",
+                "patch": {
+                    "spec": {
+                        "suspend": false
+                    },
+                    "metadata": {
+                        "annotations": {
+                            "reconcile.fluxcd.io/requestedAt": "{now}"
+                        }
+                    }
+                }
+            }
+        },
+        {
+            "id": "suspend-imgrepo",
+            "label": "Suspend",
+            "icon": "pause",
+            "kind": "crd:imagerepositories.image.toolkit.fluxcd.io",
+            "confirm": "Suspend {name}? Flux stops reconciling this ImageRepository until it is resumed. Nothing it has already applied is removed.",
+            "done": "{name} suspended",
+            "when": [
+                {
+                    "field": "spec.suspend",
+                    "notIn": [
+                        "true"
+                    ]
+                }
+            ],
+            "request": {
+                "type": "patch",
+                "patch": {
+                    "spec": {
+                        "suspend": true
+                    }
+                }
+            }
+        },
+        {
+            "id": "resume-imgrepo",
+            "label": "Resume",
+            "icon": "play",
+            "kind": "crd:imagerepositories.image.toolkit.fluxcd.io",
+            "done": "{name} resumed",
+            "when": [
+                {
+                    "field": "spec.suspend",
+                    "in": [
+                        "true"
+                    ]
+                }
+            ],
+            "request": {
+                "type": "patch",
+                "patch": {
+                    "spec": {
+                        "suspend": false
+                    },
+                    "metadata": {
+                        "annotations": {
+                            "reconcile.fluxcd.io/requestedAt": "{now}"
+                        }
+                    }
+                }
+            }
+        },
+        {
+            "id": "suspend-iua",
+            "label": "Suspend",
+            "icon": "pause",
+            "kind": "crd:imageupdateautomations.image.toolkit.fluxcd.io",
+            "confirm": "Suspend {name}? Flux stops reconciling this ImageUpdateAutomation until it is resumed. Nothing it has already applied is removed.",
+            "done": "{name} suspended",
+            "when": [
+                {
+                    "field": "spec.suspend",
+                    "notIn": [
+                        "true"
+                    ]
+                }
+            ],
+            "request": {
+                "type": "patch",
+                "patch": {
+                    "spec": {
+                        "suspend": true
+                    }
+                }
+            }
+        },
+        {
+            "id": "resume-iua",
+            "label": "Resume",
+            "icon": "play",
+            "kind": "crd:imageupdateautomations.image.toolkit.fluxcd.io",
+            "done": "{name} resumed",
+            "when": [
+                {
+                    "field": "spec.suspend",
+                    "in": [
+                        "true"
+                    ]
+                }
+            ],
+            "request": {
+                "type": "patch",
+                "patch": {
+                    "spec": {
+                        "suspend": false
+                    },
+                    "metadata": {
+                        "annotations": {
+                            "reconcile.fluxcd.io/requestedAt": "{now}"
+                        }
+                    }
+                }
+            }
+        }
+    ],
+    "sections": [
+        {
+            "id": "kustomization",
+            "label": "Flux",
+            "kind": "crd:kustomizations.kustomize.toolkit.fluxcd.io",
+            "entry": "object.html",
+            "height": 300
+        },
+        {
+            "id": "helmrelease",
+            "label": "Flux",
+            "kind": "crd:helmreleases.helm.toolkit.fluxcd.io",
+            "entry": "object.html",
+            "height": 300
+        },
+        {
+            "id": "gitrepository",
+            "label": "Flux",
+            "kind": "crd:gitrepositories.source.toolkit.fluxcd.io",
+            "entry": "object.html",
+            "height": 240
+        },
+        {
+            "id": "ocirepository",
+            "label": "Flux",
+            "kind": "crd:ocirepositories.source.toolkit.fluxcd.io",
+            "entry": "object.html",
+            "height": 240
+        },
+        {
+            "id": "helmrepository",
+            "label": "Flux",
+            "kind": "crd:helmrepositories.source.toolkit.fluxcd.io",
+            "entry": "object.html",
+            "height": 240
+        },
+        {
+            "id": "bucket",
+            "label": "Flux",
+            "kind": "crd:buckets.source.toolkit.fluxcd.io",
+            "entry": "object.html",
+            "height": 240
         }
     ]
 }

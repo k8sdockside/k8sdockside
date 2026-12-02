@@ -81,6 +81,7 @@ vi.mock('../../../bindings/github.com/k8sdockside/k8sdockside/internal/services'
         ToolExtract: vi.fn().mockResolvedValue([{ node: '10.0.0.2', fields: { 'machine.install.image': 'factory.talos.dev/nocloud-installer/abc:v1.13.0' } }]),
         InstallKnown: vi.fn().mockResolvedValue({ plugins: [], dir: '', folders: [], problems: [] }),
         HideSuggestion: vi.fn().mockResolvedValue({}),
+        RunAction: vi.fn().mockResolvedValue(''),
     },
     TerminalService: {
         Containers: vi.fn().mockResolvedValue([]),
@@ -383,6 +384,61 @@ test('a page calls the services its plugin declares, and no others', async () =>
         filter: ['a', 'b'],
         watch: ['false'],
     });
+});
+
+// One action on many objects is asked about once, with every object named,
+// and one that fails does not stop the others. A delete is never run this way.
+test('a page runs one action on several objects behind a single confirmation', async () => {
+    const { PluginService } = await import('../../../bindings/github.com/k8sdockside/k8sdockside/internal/services');
+    const RunAction = vi.mocked(PluginService.RunAction);
+    RunAction.mockReset();
+    RunAction.mockResolvedValueOnce('').mockRejectedValueOnce(new Error('the action no longer applies')).mockResolvedValueOnce('');
+    const PluginFrame = (await import('./PluginFrame.svelte')).default;
+    const kind = 'crd:kustomizations.kustomize.toolkit.fluxcd.io';
+    workspace.pluginCatalogue = {
+        plugins: [
+            {
+                ...structuredClone(ARGO),
+                id: 'flows',
+                name: 'Flows',
+                origin: '/plugins/flows/plugin.json',
+                overview: { entry: 'index.html' },
+                actions: [
+                    { id: 'reconcile', label: 'Reconcile', kind, type: 'patch' },
+                    { id: 'remove', label: 'Remove', kind, type: 'delete' },
+                ],
+            },
+        ],
+        dir: '',
+        folders: [],
+        problems: [],
+    };
+    render(PluginFrame, { contextId: PROD, kind: 'plugin:flows/overview' });
+    const frame = document.querySelector('iframe')!;
+    const ask = (id: number, params: Record<string, unknown>) =>
+        window.dispatchEvent(
+            new MessageEvent('message', {
+                data: { protocol: 'k8sdockside/plugin@1', id, method: 'actionAll', params },
+                source: frame.contentWindow,
+            }),
+        );
+
+    ask(1, { id: 'remove', targets: [{ namespace: 'flux-system', name: 'apps' }] });
+    ask(2, {
+        id: 'reconcile',
+        targets: [
+            { namespace: 'flux-system', name: 'apps' },
+            { namespace: 'flux-system', name: 'infra' },
+            { namespace: 'flux-system', name: 'tenants' },
+        ],
+    });
+    await expect.element(page.getByText('Flows wants to run Reconcile on 3 objects')).toBeVisible();
+    await expect.element(page.getByText(/flux-system\/infra/)).toBeVisible();
+    await page.getByRole('button', { name: 'Reconcile 3' }).click();
+
+    await vi.waitFor(() => expect(RunAction).toHaveBeenCalledTimes(3));
+    expect(RunAction).toHaveBeenNthCalledWith(3, PROD, 'flows', 'reconcile', 'flux-system', 'tenants');
+    expect(RunAction).not.toHaveBeenCalledWith(PROD, 'flows', 'remove', 'flux-system', 'apps');
 });
 
 // A page may ask for the releases of only the repositories its plugin names;

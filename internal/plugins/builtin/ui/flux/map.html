@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+    <head>
+        <meta charset="utf-8" />
+        <title>Delivery map</title>
+        <link rel="stylesheet" href="flux.css" />
+        <script src="/plugin-ui/_sdk/k8sdockside.js"></script>
+    </head>
+    <body class="page page-map">
+        <p id="error" class="banner error" hidden></p>
+
+        <header class="map-head">
+            <div class="map-title">
+                <h1>Delivery map</h1>
+                <p class="quiet">Sources on the left; each Kustomization and Helm release after what it reads, waits for and was applied by. A failure turns everything downstream of it red.</p>
+            </div>
+            <div class="map-tools">
+                <label class="search">
+                    <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14z" /><path d="M20 20l-4-4" /></svg>
+                    <input id="q" type="search" placeholder="Find by name" aria-label="Find by name" />
+                </label>
+                <select id="ns" aria-label="Namespace"><option value="">All namespaces</option></select>
+                <label class="toggle"><input id="problems" type="checkbox" /> <span>Only what needs you</span></label>
+                <div class="zoom" role="group" aria-label="Zoom">
+                    <button type="button" id="zoom-out" title="Smaller" aria-label="Smaller">−</button>
+                    <button type="button" id="zoom-fit" title="Fit the width">Fit</button>
+                    <button type="button" id="zoom-in" title="Larger" aria-label="Larger">+</button>
+                </div>
+            </div>
+            <div id="legend" class="legend map-legend"></div>
+        </header>
+
+        <div class="map-body">
+            <div id="canvas" class="canvas">
+                <div class="loading"><span class="pulse"></span><span>Reading Flux…</span></div>
+            </div>
+            <aside id="drawer" class="drawer" hidden></aside>
+        </div>
+
+        <script src="model.js"></script>
+        <script src="kit.js"></script>
+        <script src="detail.js"></script>
+        <script src="map.js"></script>
+    </body>
+</html>

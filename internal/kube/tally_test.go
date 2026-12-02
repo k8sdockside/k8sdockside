@@ -25,6 +25,25 @@ func TestFieldPathReadsADottedPath(t *testing.T) {
 	}
 }
 
+// A bool or a number reads as JSON writes it, so an action can be offered only
+// while spec.suspend is not "true". A map or a list has no one value to read.
+func TestFieldPathReadsScalarsAsText(t *testing.T) {
+	ks := object(map[string]any{
+		"spec": map[string]any{"suspend": true, "replicas": int64(3), "ratio": 0.5, "sourceRef": map[string]any{"kind": "GitRepository"}},
+	})
+	for path, want := range map[string]string{
+		"spec.suspend":   "true",
+		"spec.replicas":  "3",
+		"spec.ratio":     "0.5",
+		"spec.sourceRef": "",
+		"spec.missing":   "",
+	} {
+		if got := FieldPath(path).Value(ks); got != want {
+			t.Errorf("%s = %q, want %q", path, got, want)
+		}
+	}
+}
+
 // Conditions are the near-universal Kubernetes idiom and a dotted path cannot
 // reach into a list, which is the whole reason for the second form.
 func TestFieldPathReadsACondition(t *testing.T) {

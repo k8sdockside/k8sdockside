@@ -381,6 +381,13 @@ declare namespace K8sDockside {
         name: string;
     }
 
+    interface RunAllResult {
+        /** How many objects the action ran on. */
+        done: number;
+        /** The objects it could not run on, and why. */
+        failed: { namespace: string; name: string; error: string }[];
+    }
+
     interface RunResult {
         /** The name of the object a `create` request made; `''` for the other request types. */
         created: string;
@@ -956,6 +963,16 @@ declare namespace K8sDockside {
          * declined" if they say no.
          */
         run(actionId: string, ref?: ActionTarget): Promise<RunResult>;
+
+        /**
+         * Runs one of the plugin's actions on several objects (at most 100),
+         * asking the user once: the dialog names every object, and the action
+         * runs on each in turn. One that fails does not stop the rest; it is
+         * in `failed`. Rejects with "the action was declined" if they say no,
+         * and for a `delete` action, whose objects have to be named one at a
+         * time. Absent on an app older than 0.2.2, so test for it.
+         */
+        runAll?(actionId: string, refs: ActionTarget[]): Promise<RunAllResult>;
 
         /**
          * Sets a section's height, in pixels, by hand. The SDK already
