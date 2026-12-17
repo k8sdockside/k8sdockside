@@ -38,6 +38,7 @@ import (
 
 	corev1 "k8s.io/api/core/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
+	"k8s.io/apimachinery/pkg/api/validate/content"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	utilrand "k8s.io/apimachinery/pkg/util/rand"
 	"k8s.io/apimachinery/pkg/util/strategicpatch"
@@ -357,8 +358,8 @@ func debugLabels(mode, of string) map[string]string {
 
 // labelSafe cuts a name down to what a label value may hold.
 func labelSafe(value string) string {
-	if len(value) > validation.LabelValueMaxLength {
-		value = value[:validation.LabelValueMaxLength]
+	if len(value) > content.LabelValueMaxLength {
+		value = value[:content.LabelValueMaxLength]
 	}
 	return strings.TrimRight(value, ".-_")
 }

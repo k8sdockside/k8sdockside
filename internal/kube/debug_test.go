@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	corev1 "k8s.io/api/core/v1"
+	"k8s.io/apimachinery/pkg/api/validate/content"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/util/validation"
 	"k8s.io/client-go/kubernetes/fake"
@@ -340,7 +341,7 @@ func TestNodeDebugPodFollowsTheProfile(t *testing.T) {
 func TestDebugLabelsStayValidForALongNodeName(t *testing.T) {
 	labels := debugLabels(DebugNode, strings.Repeat("n", 100)+".example.com")
 	for key, value := range labels {
-		if problems := validation.IsValidLabelValue(value); len(problems) > 0 {
+		if problems := content.IsLabelValue(value); len(problems) > 0 {
 			t.Errorf("%s=%q: %v", key, value, problems)
 		}
 	}
