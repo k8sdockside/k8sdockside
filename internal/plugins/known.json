@@ -459,6 +459,23 @@
         "minAppVersion": "0.1.23"
     },
     {
+        "id": "cri-o",
+        "name": "CRI-O",
+        "tagline": "The lightweight Kubernetes container runtime: nodes, containers, images, handlers and isolation",
+        "category": "platform",
+        "icon": "box",
+        "description": "For clusters whose nodes run CRI-O: which version each node runs, and how far it is from its kubelet and from the newest release. Every container on a map coloured by state, with what each waiting reason means. Pull times and image sizes from events, the images each node holds, and copies that nothing uses. Runtime handlers and RuntimeClasses, with a nodeSelector that schedules only onto nodes that have the handler. An isolation score per workload, measured against CRI-O's default capabilities and seccomp profile. Panels on Nodes and Pods, plus CRI-O's and the kubelet's own Prometheus metrics when a Prometheus is available.",
+        "repo": "https://github.com/k8sdockside/cri-o.git",
+        "author": "K8s Dockside",
+        "authorUrl": "https://github.com/k8sdockside",
+        "minAppVersion": "0.1.36",
+        "links": [
+            { "label": "cri-o.io", "url": "https://cri-o.io/" },
+            { "label": "GitHub", "url": "https://github.com/cri-o/cri-o" }
+        ],
+        "official": true
+    },
+    {
         "id": "kubectl-panel",
         "name": "kubectl panel",
         "tagline": "the kubectl commands for what you are looking at",

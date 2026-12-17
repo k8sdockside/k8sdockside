@@ -23,37 +23,39 @@
 const MARKED = new Map<string, string>([
     // argocd, built into the app
     ['argocd', 'argocd.svg'],
-    // Calico
+    // calico, built into the app
     ['calico', 'calico.svg'],
-    // cert-manager
+    // cert-manager, built into the app
     ['cert-manager', 'cert-manager.svg'],
-    // Cilium
+    // cilium, built into the app
     ['cilium', 'cilium.svg'],
-    // Envoy Gateway
+    // CRI-O
+    ['cri-o', 'cri-o.png'],
+    // envoy-gateway, built into the app
     ['envoy-gateway', 'envoy-gateway.png'],
-    // Flannel
+    // flannel, built into the app
     ['flannel', 'flannel.svg'],
     // flux, built into the app
     ['flux', 'flux.svg'],
-    // Image inventory
+    // image-inventory, built into the app
     ['image-inventory', 'image-inventory.svg'],
-    // Kube-OVN
+    // kubeovn, built into the app
     ['kubeovn', 'kubeovn.svg'],
-    // KubeVirt
+    // kubevirt, built into the app
     ['kubevirt', 'kubevirt.svg'],
-    // Longhorn
+    // longhorn, built into the app
     ['longhorn', 'longhorn.svg'],
-    // MetalLB
+    // metallb, built into the app
     ['metallb', 'metallb.svg'],
-    // Optimization advisor
+    // optimization, built into the app
     ['optimization', 'optimization.svg'],
-    // Pixel agents
+    // pixelagents, built into the app
     ['pixelagents', 'pixelagents.svg'],
     // prometheus, built into the app
     ['prometheus', 'prometheus.svg'],
-    // Rook Ceph
+    // rookceph, built into the app
     ['rookceph', 'rookceph.svg'],
-    // Vitistack
+    // vitistack, built into the app
     ['vitistack', 'vitistack.svg'],
 ]);
 
