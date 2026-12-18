@@ -116,17 +116,23 @@ runs:
     # When several jobs download at once, the first to save wins and the rest
     # only log a warning.
     - name: Save Linux GUI packages
-      if: steps.gui-debs.outputs.key != '' && steps.gui-install.outputs.from == 'download'
+      if: steps.gui-debs.outputs.key != '' && steps.gui-install.outputs.from == 'download' && github.ref_type != 'tag'
       uses: actions/cache/save@v6
       with:
         path: ${{ steps.gui-debs.outputs.dir }}
         key: ${{ steps.gui-debs.outputs.key }}
 
+    # A cache saved by a tag build can be restored by that tag alone, so a
+    # release would save caches no later run can use -- about 700 MB of Go
+    # build cache per platform, and the repository's 10 GB went in four
+    # releases. Tag builds therefore save nothing. They lose little: the
+    # release builds macOS, Windows and Linux arm64, which CI on main never
+    # caches, so they would have found nothing to restore either.
     - name: Set up Go
       uses: actions/setup-go@v7
       with:
         go-version-file: go.mod
-        cache: true
+        cache: ${{ github.ref_type != 'tag' }}
         cache-dependency-path: go.sum
 
     - name: Set up Node
@@ -134,7 +140,7 @@ runs:
       uses: actions/setup-node@v7
       with:
         node-version: ${{ inputs.node-version }}
-        cache: npm
+        cache: ${{ github.ref_type != 'tag' && 'npm' || '' }}
         cache-dependency-path: frontend/package-lock.json
 
     # Pin the CLI to the exact wails version the module depends on. A CLI newer
@@ -154,10 +160,12 @@ runs:
     # links GTK at run time, and would not start on a runner without it. Both
     # branches of the expression are non-empty on purpose: `cond && '' || x`
     # is always x, because '' counts as false.
-    - name: Cache wails3 CLI
+    # Restored and saved as two steps, so a tag build can still use a CLI that
+    # main cached while saving none of its own (see Set up Go).
+    - name: Restore wails3 CLI
       if: inputs.wails == 'true'
       id: wails-cache
-      uses: actions/cache@v6
+      uses: actions/cache/restore@v6
       with:
         path: ${{ steps.wails-version.outputs.gobin }}
         key: ${{ runner.os }}-${{ runner.arch }}-wails3-${{ steps.wails-version.outputs.version }}-${{ inputs.gui-deps == 'true' && 'cgo' || 'nocgo' }}
@@ -168,6 +176,13 @@ runs:
       env:
         CGO_ENABLED: ${{ inputs.gui-deps == 'true' && '1' || '0' }}
       run: go install github.com/wailsapp/wails/v3/cmd/wails3@${{ steps.wails-version.outputs.version }}
+
+    - name: Save wails3 CLI
+      if: inputs.wails == 'true' && steps.wails-cache.outputs.cache-hit != 'true' && github.ref_type != 'tag'
+      uses: actions/cache/save@v6
+      with:
+        path: ${{ steps.wails-version.outputs.gobin }}
+        key: ${{ steps.wails-cache.outputs.cache-primary-key }}
 
     # setup-go generally puts GOPATH/bin on the PATH already; doing it here too
     # is harmless and makes this action self-contained.
