@@ -166,7 +166,19 @@ jobs:
         run: |
           set -euo pipefail
           echo "$GITHUB_TOKEN" | helm registry login ghcr.io --username "${{ github.actor }}" --password-stdin
-          helm push "dist/k8sdockside-${{ steps.version.outputs.version }}.tgz" "$CHART_REPO"
+          # ghcr.io sometimes answers "not found" when helm tags the manifest it has
+          # just uploaded. Pushing the same package again is harmless and succeeds.
+          for attempt in 1 2 3 4 5; do
+            if helm push "dist/k8sdockside-${{ steps.version.outputs.version }}.tgz" "$CHART_REPO"; then
+              exit 0
+            fi
+            if [ "$attempt" -lt 5 ]; then
+              echo "Push attempt $attempt failed; trying again in $((attempt * 10))s"
+              sleep $((attempt * 10))
+            fi
+          done
+          echo "::error::Could not push the chart after 5 attempts"
+          exit 1
 
       - name: Summary
         env:
