@@ -271,6 +271,11 @@ manifest can declare it:
   its arguments (0.1.35 and newer): the app asks for the file in a dialog
   first, puts the path where `{path}` is, then asks to run it as before. The
   page sees the path only in the command `tools.run` resolves with.
+  With `editable: true` (0.3.1 and newer) the user may change the arguments in
+  that dialog -- another user name or port for `ssh`, say. A changed command
+  runs exactly as written, outside the patterns: it is the user's own, as in the
+  console, and still runs nothing but the tool. The page is told `edited: true`,
+  not what was written. It is ignored together with `confirm`.
 - `interactive` commands (`tools.external`) are full-screen ones -- a
   dashboard, a TUI. They run in a tool console in the dock, behind a real
   pseudo-terminal, unless the user has set *Settings → Terminal → Open shells*

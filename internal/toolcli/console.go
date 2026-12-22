@@ -43,6 +43,9 @@ type Console struct {
 	Name string
 	// Always are arguments added to every command: the files' flags.
 	Always []string
+	// Exact says the initial command is a whole line the user wrote, files'
+	// flags included, so that nothing is added to it.
+	Exact bool
 	// Defaults are flag and value pairs added to a command that does not give
 	// that flag itself -- which machines to ask, say.
 	Defaults []string
@@ -170,7 +173,11 @@ func (c *Console) Run(ctx context.Context, in io.Reader, out io.Writer, initial 
 	if len(initial) > 0 {
 		c.prompt()
 		c.write(Display(c.Name, initial) + "\n")
-		c.exec(ctx, keys, append(slices.Clone(initial), c.Always...))
+		args := slices.Clone(initial)
+		if !c.Exact {
+			args = append(args, c.Always...)
+		}
+		c.exec(ctx, keys, args)
 	}
 
 	var line []rune

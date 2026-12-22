@@ -124,6 +124,34 @@ func TestConsoleRun(t *testing.T) {
 	}
 }
 
+func TestConsoleRunsAnExactCommandAsItStands(t *testing.T) {
+	c := &Console{Path: fakeTool(t), Name: "tool", Always: []string{"--config", "/cfg"}, Exact: true, NoPTY: true}
+	in, typing := io.Pipe()
+	var out syncBuffer
+	done := make(chan error, 1)
+	go func() { done <- c.Run(context.Background(), in, &out, []string{"service", "mine"}) }()
+
+	// What is typed at the prompt afterwards gets the files' flags as ever.
+	_, _ = io.WriteString(typing, "get members\r")
+	_, _ = io.WriteString(typing, "exit\r")
+
+	select {
+	case err := <-done:
+		if err != nil {
+			t.Fatal(err)
+		}
+	case <-time.After(10 * time.Second):
+		t.Fatal("the console did not close on exit")
+	}
+	got := out.String()
+	if n := strings.Count(got, "arg:--config"); n != 1 {
+		t.Errorf("the files' flags were given %d times, want once, to the typed command:\n%s", n, got)
+	}
+	if !strings.Contains(got, "arg:service\r\narg:mine\r\n") {
+		t.Errorf("the initial command did not run as it stands:\n%s", got)
+	}
+}
+
 func TestConsoleRunsCommandsInATerminal(t *testing.T) {
 	c := &Console{Path: fakeTool(t), Name: "tool"}
 	c.Resize(100, 30)

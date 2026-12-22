@@ -11,6 +11,7 @@ const DeleteDebugPod = vi.fn();
 const OpenLocal = vi.fn();
 const OpenTool = vi.fn();
 const OpenToolInteractive = vi.fn();
+const OpenToolTyped = vi.fn();
 const OpenVMConsole = vi.fn();
 
 const events = vi.hoisted(() => ({ handler: (_e: { data: unknown }) => {} }));
@@ -48,6 +49,7 @@ vi.mock('../../../bindings/github.com/k8sdockside/k8sdockside/internal/services'
         OpenLocal,
         OpenTool,
         OpenToolInteractive,
+        OpenToolTyped,
         OpenVMConsole,
     },
 }));
@@ -394,6 +396,19 @@ describe('tool consoles', () => {
         // Reconnecting is a plain console: the dashboard is not run twice.
         await terminals.restart(TOOL_TAB, TOOL);
         expect(OpenToolInteractive).toHaveBeenCalledTimes(1);
+        expect(OpenTool).toHaveBeenCalledWith('cfg::prod', 'talos', 'talosctl', [], []);
+    });
+
+    test('a command the user wrote over runs as written, once', async () => {
+        OpenToolTyped.mockReset().mockResolvedValue({ id: 'term-32', namespace: '', pod: '', container: '', node: '' });
+        await terminals.primeTool(TOOL_TAB, TOOL, [], ['reboot'], false, 'reboot --wait');
+        await terminals.open(TOOL_TAB, TOOL);
+
+        expect(OpenToolTyped).toHaveBeenCalledWith('cfg::prod', 'talos', 'talosctl', [], 'reboot --wait');
+        expect(OpenTool).not.toHaveBeenCalled();
+
+        await terminals.restart(TOOL_TAB, TOOL);
+        expect(OpenToolTyped).toHaveBeenCalledTimes(1);
         expect(OpenTool).toHaveBeenCalledWith('cfg::prod', 'talos', 'talosctl', [], []);
     });
 

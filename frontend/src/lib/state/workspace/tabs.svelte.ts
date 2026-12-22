@@ -658,6 +658,7 @@ export abstract class WorkspaceTabs extends WorkspaceContexts {
      * defaults are flag and value pairs every command gets unless it gives the
      * flag; initial is a command the user has just confirmed, run first. One
      * console per tool and label, so asking again brings the same one forward.
+     * line is that command as the user wrote it over, and runs in its place.
      */
     openToolConsole(
         contextId: string,
@@ -666,9 +667,10 @@ export abstract class WorkspaceTabs extends WorkspaceContexts {
         label: string,
         defaults: string[],
         initial: string[],
+        line = '',
     ): void {
         const target: DetailTarget = { contextId, kind: TOOL_CONSOLE, namespace: `${pluginId}/${toolId}`, name: label };
-        void terminals.primeTool(tabIdFor('shell', target), target, defaults, initial);
+        void terminals.primeTool(tabIdFor('shell', target), target, defaults, initial, false, line);
         this.openObjectTab('shell', target);
     }
 

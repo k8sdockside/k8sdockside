@@ -1060,8 +1060,9 @@
             },
             /**
              * Asks to run a "run" command: { tool, args, defaults?, label?,
-             * title?, danger?, confirm? }. The user sees the exact command
-             * line; if they say yes it runs in the tool's console in the dock.
+             * title?, danger?, confirm?, editable? }. The user sees the exact
+             * command line; if they say yes it runs in the tool's console in
+             * the dock. With editable they may change it first (0.3.1).
              * Rejects with "the command was declined" if they do not.
              */
             run: function (request) {

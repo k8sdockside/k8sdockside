@@ -825,6 +825,14 @@ declare namespace K8sDockside {
          * K8s Dockside 0.1.35 and newer.
          */
         path?: ToolRunPath;
+        /**
+         * Lets the user change the arguments in the dialog before saying yes.
+         * What they leave there runs as it stands, whatever the `run` patterns
+         * say: it is the user's command by then, as if typed in the console.
+         * Ignored together with `confirm`, and by an app older than 0.3.1,
+         * which shows the command as it is.
+         */
+        editable?: boolean;
     }
 
     interface ToolRunPath {
@@ -860,8 +868,12 @@ declare namespace K8sDockside {
          * its exit code alone. Absent on an app older than 0.1.33.
          */
         extract?: (tool: string, args: string[]) => Promise<ToolExtracted[]>;
-        /** Asks to run a `run` command, confirmed by the user, in the tool's console in the dock. */
-        run(request: ToolRunRequest): Promise<{ command: string }>;
+        /**
+         * Asks to run a `run` command, confirmed by the user, in the tool's
+         * console in the dock. Resolves with the command the page asked for;
+         * `edited` says the user changed it, and not to what.
+         */
+        run(request: ToolRunRequest): Promise<{ command: string; edited?: true }>;
         /** Opens the tool's console in the dock. */
         console(request: ToolConsoleRequest): Promise<null>;
         /** Opens an `interactive` command in the user's own terminal. */

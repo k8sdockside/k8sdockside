@@ -133,6 +133,8 @@ interface ToolStart {
      * than a run command. The backend checks it against that allow-list.
      */
     interactive: boolean;
+    /** The first command as the user wrote it over in the dialog, run as it stands instead of `initial`. */
+    line?: string;
 }
 
 /** One terminal's xterm instance and the addon that sizes it. */
@@ -451,9 +453,10 @@ class Terminals {
         defaults: string[],
         initial: string[],
         interactive = false,
+        line = '',
     ): Promise<void> {
-        this.toolStarts.set(id, { defaults, initial, interactive });
-        if (this.docs[id] && initial.length) await this.start(id, target, '', '');
+        this.toolStarts.set(id, { defaults, initial, interactive, line });
+        if (this.docs[id] && (initial.length || line)) await this.start(id, target, '', '');
     }
 
     /**
@@ -583,6 +586,9 @@ class Terminals {
         const start = this.toolStarts.get(id) ?? { defaults: [], initial: [], interactive: false };
         // Used once: reconnecting must not run an upgrade a second time.
         this.toolStarts.set(id, { defaults: start.defaults, initial: [], interactive: false });
+        if (start.line) {
+            return TerminalService.OpenToolTyped(target.contextId, pluginId ?? '', toolId ?? '', start.defaults, start.line);
+        }
         if (start.interactive && start.initial.length) {
             return TerminalService.OpenToolInteractive(target.contextId, pluginId ?? '', toolId ?? '', start.initial);
         }

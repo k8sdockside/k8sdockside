@@ -77,6 +77,7 @@ vi.mock('../../../bindings/github.com/k8sdockside/k8sdockside/internal/services'
         Summary,
         ServiceGet: vi.fn().mockResolvedValue({ service: 'calico-system/whisker:8081', status: 200, contentType: 'application/json', body: '{}' }),
         Releases: vi.fn().mockResolvedValue({ repo: 'siderolabs/talos', releases: null, fetchedAt: '2026-10-26T12:00:00Z', stale: false, error: '' }),
+        ToolPlan: vi.fn().mockResolvedValue({ display: '' }),
         ToolExec: vi.fn().mockResolvedValue({ stdout: '', stderr: '', code: 0, truncated: false }),
         ToolExtract: vi.fn().mockResolvedValue([{ node: '10.0.0.2', fields: { 'machine.install.image': 'factory.talos.dev/nocloud-installer/abc:v1.13.0' } }]),
         InstallKnown: vi.fn().mockResolvedValue({ plugins: [], dir: '', folders: [], problems: [] }),
@@ -544,6 +545,89 @@ test('a page reads named fields through tools.extract, for its own tools only', 
     await vi.waitFor(() => expect(ToolExtract).toHaveBeenCalledTimes(1));
     expect(ToolExtract).toHaveBeenCalledWith(PROD, 'talos', 'talosctl', ['get', 'machineconfig', '--nodes', '10.0.0.2']);
     expect(ToolExec).not.toHaveBeenCalled();
+});
+
+// A page may let the user change a command before it runs. What they leave is
+// theirs: it goes to the console as written, and the page hears only that it
+// was changed. A page that does not ask for this, or that has a name typed to
+// confirm, gets the command shown as it is.
+test('a command can be changed in the dialog when the page allows it', async () => {
+    const { PluginService } = await import('../../../bindings/github.com/k8sdockside/k8sdockside/internal/services');
+    vi.mocked(PluginService.ToolPlan).mockResolvedValue({ display: 'ssh -t 10.0.0.11' });
+    const console = vi.spyOn(workspace, 'openToolConsole').mockImplementation(() => {});
+    const PluginFrame = (await import('./PluginFrame.svelte')).default;
+    workspace.pluginCatalogue = {
+        plugins: [
+            {
+                ...structuredClone(ARGO),
+                id: 'kubeadm',
+                name: 'kubeadm',
+                origin: '/plugins/kubeadm/plugin.json',
+                ui: {
+                    readable: [],
+                    write: false,
+                    registries: false,
+                    releases: [],
+                    tools: [{ id: 'ssh', label: 'SSH', command: 'ssh', files: [], read: [], run: ['-t *'], interactive: [], extract: [] }],
+                    services: [],
+                    grpc: [],
+                    forwards: [],
+                },
+                overview: { entry: 'index.html' },
+            },
+        ],
+        dir: '',
+        folders: [],
+        problems: [],
+    };
+    render(PluginFrame, { contextId: PROD, kind: 'plugin:kubeadm/overview' });
+    const frame = document.querySelector('iframe')!;
+    // The sandboxed page's own window cannot be listened in on from here, so a
+    // port stands in for it: something to send from, and to be answered at.
+    const sandbox = new MessageChannel().port1;
+    const answers = vi.spyOn(sandbox, 'postMessage').mockImplementation(() => {});
+    Object.defineProperty(frame, 'contentWindow', { value: sandbox });
+    const ask = (id: number, extra: Record<string, unknown>) =>
+        window.dispatchEvent(
+            new MessageEvent('message', {
+                data: { protocol: 'k8sdockside/plugin@1', id, method: 'tools.run', params: { tool: 'ssh', args: ['-t', '10.0.0.11'], label: 'cp1', ...extra } },
+                source: sandbox,
+            }),
+        );
+    const answer = (id: number) => answers.mock.calls.map((c) => c[0] as { id?: number; result?: unknown }).find((m) => m.id === id);
+    const run = page.getByRole('button', { name: 'Run in console' });
+    const field = page.getByRole('textbox', { name: 'Arguments for ssh' });
+
+    // Left as it is, it is the page's command and goes through the allow-list.
+    ask(1, { editable: true });
+    await expect.element(field).toHaveValue('-t 10.0.0.11');
+    await run.click();
+    await vi.waitFor(() => expect(console).toHaveBeenCalledTimes(1));
+    expect(console).toHaveBeenLastCalledWith(PROD, 'kubeadm', 'ssh', 'ssh · cp1', [], ['-t', '10.0.0.11'], '');
+
+    // Changed, it is the user's. Nothing at all cannot be run.
+    ask(2, { editable: true });
+    await field.fill('  ');
+    await expect.element(run).toBeDisabled();
+    await field.fill('-l root 10.0.0.11 ');
+    await run.click();
+    await vi.waitFor(() => expect(console).toHaveBeenCalledTimes(2));
+    expect(console).toHaveBeenLastCalledWith(PROD, 'kubeadm', 'ssh', 'ssh · cp1', [], ['-t', '10.0.0.11'], '-l root 10.0.0.11');
+    await vi.waitFor(() => expect(answer(2)).toBeDefined());
+    expect(JSON.stringify(answer(2))).toContain('"edited":true');
+    expect(JSON.stringify(answer(2))).not.toContain('root');
+
+    ask(3, {});
+    await expect.element(run).toBeVisible();
+    await expect.element(field).not.toBeInTheDocument();
+    await page.getByRole('button', { name: 'Cancel' }).click();
+
+    ask(4, { editable: true, confirm: 'cp1' });
+    await expect.element(run).toBeDisabled();
+    await expect.element(field).not.toBeInTheDocument();
+    await page.getByRole('button', { name: 'Cancel' }).click();
+    expect(console).toHaveBeenCalledTimes(2);
+    console.mockRestore();
 });
 
 // The links say what a plugin is about; the generated overview carries them

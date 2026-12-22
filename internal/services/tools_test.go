@@ -2,6 +2,7 @@ package services
 
 import (
 	"context"
+	"slices"
 	"strings"
 	"testing"
 
@@ -76,5 +77,17 @@ func TestExtractFromSaysOnlyTheExitCode(t *testing.T) {
 	got, err = extractFrom(tool, toolcli.Output{}, ex)
 	if err != nil || got == nil || len(got) != 0 {
 		t.Errorf("no output is no resources: %#v, %v", got, err)
+	}
+}
+
+func TestATypedCommandIsCutIntoWordsAndNeverEmpty(t *testing.T) {
+	got, err := typedWords(`-t -o "ProxyCommand=nc -X 5 %h %p" admin@10.0.0.1`)
+	if want := []string{"-t", "-o", "ProxyCommand=nc -X 5 %h %p", "admin@10.0.0.1"}; err != nil || !slices.Equal(got, want) {
+		t.Errorf("typedWords = %q, %v; want %q", got, err, want)
+	}
+	for _, line := range []string{"", "   ", `"unclosed`} {
+		if got, err := typedWords(line); err == nil {
+			t.Errorf("typedWords(%q) = %q, want an error", line, got)
+		}
 	}
 }

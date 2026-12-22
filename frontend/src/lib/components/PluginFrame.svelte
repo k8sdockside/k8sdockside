@@ -213,12 +213,22 @@
         danger?: boolean;
         /** When set, the answer waits until this -- the object's name -- is typed. */
         typeToConfirm?: string;
+        /**
+         * A command the user may write over before saying yes, in place of
+         * `detail`: the program, which stays, and the rest of the line.
+         */
+        edit?: { command: string; line: string };
         answer: (yes: boolean) => void;
     }
 
     let confirming = $state<Confirmation | null>(null);
     /** What has been typed towards a confirmation's typeToConfirm. */
     let typed = $state('');
+    /** The command line as it stands in an editable confirmation. */
+    let line = $state('');
+    let answerable = $derived(
+        !!confirming && (!confirming.typeToConfirm || typed === confirming.typeToConfirm) && (!confirming.edit || line.trim() !== ''),
+    );
 
     function ask(request: Omit<Confirmation, 'answer'>): Promise<boolean> {
         // One at a time: a page that queues twenty would otherwise stack
@@ -226,9 +236,11 @@
         if (confirming) return Promise.reject(new Error('another change is already waiting for an answer'));
         return new Promise((resolve) => {
             typed = '';
+            line = request.edit?.line ?? '';
             confirming = {
                 ...request,
                 answer: (yes) => {
+                    if (request.edit) request.edit.line = line.trim();
                     confirming = null;
                     resolve(yes);
                 },
@@ -651,6 +663,11 @@
                 }
                 const plan = await PluginService.ToolPlan(contextId, p.id, tool.id, 'run', args);
                 const confirm = text(params.confirm);
+                // The user may change the command where the page allows for
+                // it -- never one that has to be confirmed by typing a name,
+                // which is a check on exactly the command shown.
+                const proposed = plan.display.slice(tool.command.length).trim();
+                const edit = params.editable === true && !confirm ? { command: tool.command, line: proposed } : undefined;
                 const yes = await ask({
                     title: text(params.title) || `${p.name} wants to run ${tool.command} ${args[0] ?? ''}`,
                     target: { contextId, kind: tool.command, namespace: '', name: '' },
@@ -658,10 +675,13 @@
                     apply: 'Run in console',
                     danger: params.danger === true,
                     typeToConfirm: confirm || undefined,
+                    edit,
                 });
                 if (!yes) throw new Error('the command was declined');
-                workspace.openToolConsole(contextId, p.id, tool.id, consoleName(tool, params), wordsOf(params.defaults), args);
-                return { command: plan.display };
+                const own = edit && edit.line !== proposed ? edit.line : '';
+                workspace.openToolConsole(contextId, p.id, tool.id, consoleName(tool, params), wordsOf(params.defaults), args, own);
+                // That it was changed, but not to what: that is the user's.
+                return { command: plan.display, ...(own ? { edited: true } : {}) };
             }
             case 'tools.console': {
                 const tool = toolOf(p, params);
@@ -872,7 +892,28 @@
                         {c.target.kind}{c.target.namespace ? ` in ${c.target.namespace}` : ''} on
                         <strong>{contextName}</strong>:
                     </p>
-                    <pre>{c.detail}</pre>
+                    {#if c.edit}
+                        <label class="command">
+                            <span class="program">{c.edit.command}</span>
+                            <!-- svelte-ignore a11y_autofocus -->
+                            <input
+                                type="text"
+                                bind:value={line}
+                                autofocus
+                                aria-label="Arguments for {c.edit.command}"
+                                autocomplete="off"
+                                autocapitalize="off"
+                                spellcheck="false"
+                                onkeydown={(e) => {
+                                    if (e.key === 'Enter' && !e.isComposing && answerable) c.answer(true);
+                                    if (e.key === 'Escape') c.answer(false);
+                                }}
+                            />
+                        </label>
+                        <p>You can change the command. It runs exactly as written here.</p>
+                    {:else}
+                        <pre>{c.detail}</pre>
+                    {/if}
                     {#if c.typeToConfirm}
                         <label class="type-to-confirm">
                             <span>Type <strong>{c.typeToConfirm}</strong> to confirm:</span>
@@ -895,7 +936,7 @@
                         <button
                             class="apply"
                             class:danger={c.danger}
-                            disabled={!!c.typeToConfirm && typed !== c.typeToConfirm}
+                            disabled={!answerable}
                             onclick={() => c.answer(true)}>{c.apply}</button
                         >
                     </div>
@@ -1023,6 +1064,38 @@
         background: var(--bg);
         border: 1px solid var(--border-soft);
         font-size: 12px;
+    }
+
+    .command {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        margin: 0 0 8px;
+        padding: 0 12px;
+        border-radius: var(--radius-sm);
+        background: var(--bg);
+        border: 1px solid var(--border);
+        font-family: var(--font-mono, monospace);
+        font-size: 12.5px;
+    }
+
+    .command:focus-within {
+        border-color: var(--accent);
+    }
+
+    .program {
+        color: var(--text-dim);
+    }
+
+    .command input {
+        flex: 1 1 auto;
+        min-width: 0;
+        padding: 9px 0;
+        border: 0;
+        outline: none;
+        background: none;
+        color: var(--text);
+        font: inherit;
     }
 
     .buttons {

@@ -637,6 +637,35 @@ func (s *TerminalService) OpenTool(ctx context.Context, contextID, pluginID, too
 	return s.openTool(ctx, contextID, pluginID, toolID, defaults, initial, plugins.ToolRun)
 }
 
+// OpenToolTyped is OpenTool for a command the user changed in the dialog that
+// asked about it. The line is what the user left there, without the tool's
+// name, and it runs as it stands: what the allow-list limits is what a page
+// may ask for, and this is no longer that. It is the user typing, as they may
+// at the console's own prompt -- and like there, it runs the declared tool and
+// nothing else, and never a shell.
+func (s *TerminalService) OpenToolTyped(ctx context.Context, contextID, pluginID, toolID string, defaults []string, line string) (TerminalSession, error) {
+	words, err := typedWords(line)
+	if err != nil {
+		return TerminalSession{}, err
+	}
+	return s.openTool(ctx, contextID, pluginID, toolID, defaults, words, toolTyped)
+}
+
+// toolTyped is the kind of an initial command the user wrote themselves.
+const toolTyped = "typed"
+
+// typedWords cuts a typed line into arguments, refusing one with none.
+func typedWords(line string) ([]string, error) {
+	words, err := toolcli.Split(line)
+	if err != nil {
+		return nil, err
+	}
+	if len(words) == 0 {
+		return nil, fmt.Errorf("there is no command to run")
+	}
+	return words, nil
+}
+
 // OpenToolInteractive is LaunchTool in the dock: one of a plugin tool's
 // interactive commands -- one that draws a full screen, like `talosctl
 // dashboard` -- run first in a tool console, behind a real pseudo-terminal.
@@ -647,7 +676,7 @@ func (s *TerminalService) OpenToolInteractive(ctx context.Context, contextID, pl
 }
 
 // openTool opens a tool console; initial, when given, must be allowed as the
-// given kind of command.
+// given kind of command, unless the user typed it.
 func (s *TerminalService) openTool(ctx context.Context, contextID, pluginID, toolID string, defaults, initial []string, kind string) (TerminalSession, error) {
 	if s.server || s.plugins == nil {
 		return TerminalSession{}, errDesktopOnly
@@ -659,7 +688,7 @@ func (s *TerminalService) openTool(ctx context.Context, contextID, pluginID, too
 	if err := checkDefaults(inv.tool, defaults); err != nil {
 		return TerminalSession{}, err
 	}
-	if len(initial) > 0 {
+	if len(initial) > 0 && kind != toolTyped {
 		if err := inv.tool.Allows(kind, initial); err != nil {
 			return TerminalSession{}, err
 		}
@@ -670,6 +699,7 @@ func (s *TerminalService) openTool(ctx context.Context, contextID, pluginID, too
 		Path:     inv.status.Tool.Path,
 		Name:     inv.tool.Command,
 		Always:   inv.always,
+		Exact:    kind == toolTyped,
 		Defaults: defaults,
 		Env:      inv.env,
 		Banner: strings.TrimSpace(fmt.Sprintf("%s %s — %s · type ? for help, exit to close",
