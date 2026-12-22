@@ -3,6 +3,7 @@ package metrics
 import (
 	"fmt"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 )
@@ -38,7 +39,17 @@ type Endpoint struct {
 	// the UI, because "no charts" has a very different cause depending on which
 	// of those it is.
 	Source string `json:"source"`
+	// Product is what answers there, for telling two apart when a cluster has
+	// both: ProductPrometheus or ProductVictoriaMetrics. Empty for an address
+	// somebody typed, which could be anything that speaks PromQL.
+	Product string `json:"product"`
 }
+
+// The values Endpoint.Product may take.
+const (
+	ProductPrometheus      = "Prometheus"
+	ProductVictoriaMetrics = "VictoriaMetrics"
+)
 
 // Direct reports whether this endpoint is a URL rather than a service.
 func (e Endpoint) Direct() bool { return e.URL != "" }
@@ -103,7 +114,8 @@ var wantedNames = []string{
 	"prometheus",
 }
 
-// Discover picks a Prometheus out of a cluster's services.
+// Discover finds what can answer PromQL among a cluster's services, best first:
+// the first is the one to use unless the user has picked another.
 //
 // Labels first and names second, and within each the order above: a cluster can
 // easily have several things called prometheus-something -- a pushgateway, an
@@ -111,64 +123,76 @@ var wantedNames = []string{
 // with no clue as to why. A labelled VictoriaMetrics comes after a labelled
 // Prometheus and before any guess by name. Returning nothing is a normal
 // outcome and not an error: most clusters have no Prometheus.
-func Discover(candidates []ServiceCandidate) Endpoint {
+func Discover(candidates []ServiceCandidate) []Endpoint {
 	type scored struct {
 		endpoint Endpoint
 		rank     int
 	}
-	var best *scored
+	var found []scored
 
-	consider := func(candidate ServiceCandidate, rank int, numbers []int32, path string) {
+	consider := func(candidate ServiceCandidate, product string, rank int, numbers []int32, path string) {
 		port, ok := servicePort(candidate, numbers)
 		if !ok {
 			return
 		}
-		if best != nil && best.rank <= rank {
-			return
-		}
-		best = &scored{
+		found = append(found, scored{
 			endpoint: Endpoint{
 				Namespace: candidate.Namespace,
 				Service:   candidate.Name,
 				Port:      port,
 				Path:      path,
 				Source:    Discovered,
+				Product:   product,
 			},
 			rank: rank,
-		}
+		})
 	}
 
 	for _, candidate := range candidates {
 		// The Operator and the community chart both set this, and it is the
 		// only signal that actually means "this is a Prometheus".
 		if candidate.Labels["app.kubernetes.io/name"] == "prometheus" {
-			consider(candidate, 0, prometheusNumbers, "")
+			consider(candidate, ProductPrometheus, 0, prometheusNumbers, "")
 			continue
 		}
 		if candidate.Labels["app"] == "prometheus" {
-			consider(candidate, 1, prometheusNumbers, "")
+			consider(candidate, ProductPrometheus, 1, prometheusNumbers, "")
 			continue
 		}
 		if rank, path, ok := victoriaMetrics(candidate); ok {
-			consider(candidate, rank, victoriaNumbers, path)
+			consider(candidate, ProductVictoriaMetrics, rank, victoriaNumbers, path)
 			continue
 		}
-		for i, name := range wantedNames {
-			if candidate.Name == name {
-				consider(candidate, 4+i, prometheusNumbers, "")
-				break
-			}
+		if i := slices.Index(wantedNames, candidate.Name); i >= 0 {
+			consider(candidate, ProductPrometheus, namedRank+i, prometheusNumbers, "")
 		}
 	}
 
-	if best == nil {
-		return Endpoint{}
+	// Stable, so equals stay in the order the cluster listed them and the same
+	// one is chosen every time.
+	slices.SortStableFunc(found, func(a, b scored) int { return a.rank - b.rank })
+
+	out := make([]Endpoint, 0, len(found))
+	for _, f := range found {
+		// The Operator puts prometheus-operated beside the service a chart
+		// makes, for the same servers. A guess by name next to a Prometheus
+		// already found in that namespace is that, not a second choice.
+		sameServers := f.rank >= namedRank && slices.ContainsFunc(out, func(e Endpoint) bool {
+			return e.Product == ProductPrometheus && e.Namespace == f.endpoint.Namespace
+		})
+		if !sameServers {
+			out = append(out, f.endpoint)
+		}
 	}
-	return best.endpoint
+	return out
 }
 
+// namedRank is where guesses by name start, after everything told by its labels.
+const namedRank = 4
+
 // victoriaMetrics recognises the VictoriaMetrics services that answer queries,
-// by the labels its operator and its Helm charts set: a single server, ranked
+// by the labels its operator and its Helm charts set (the cluster chart names the
+// part in app.kubernetes.io/component, and in app before that): a single server, ranked
 // above a cluster's vmselect, which needs its path. vminsert, vmstorage,
 // vmagent and vmalert are left alone -- none of them answers a query.
 func victoriaMetrics(candidate ServiceCandidate) (rank int, path string, ok bool) {
@@ -177,7 +201,7 @@ func victoriaMetrics(candidate ServiceCandidate) (rank int, path string, ok bool
 	case name == "vmsingle" || name == "victoria-metrics-single":
 		return 2, "", true
 	case name == "vmselect",
-		name == "victoria-metrics-cluster" && (candidate.Labels["app"] == "vmselect" || strings.Contains(candidate.Name, "vmselect")):
+		name == "victoria-metrics-cluster" && (candidate.Labels["app.kubernetes.io/component"] == "vmselect" || candidate.Labels["app"] == "vmselect" || strings.Contains(candidate.Name, "vmselect")):
 		return 3, vmselectPath, true
 	}
 	return 0, "", false

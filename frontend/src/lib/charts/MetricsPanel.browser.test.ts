@@ -119,12 +119,12 @@ test('draws a chart per plugin chart', async () => {
 test('a cluster with no Prometheus is told apart from one we could not ask', async () => {
     Charts.mockResolvedValue(panel({ charts: [], source: { endpoint: {}, configured: '', available: false, error: '' } }));
     render(MetricsPanel, { props: { contextId: PROD, attach: 'pods', name: 'p', namespace: 'n' } });
-    await expect.element(page.getByText('No Prometheus found in this cluster')).toBeVisible();
+    await expect.element(page.getByText('No Prometheus or VictoriaMetrics found in this cluster')).toBeVisible();
 
     document.body.innerHTML = '';
     Charts.mockResolvedValue(panel({ charts: [], source: { endpoint: {}, configured: '', available: false, error: 'connection refused' } }));
     render(MetricsPanel, { props: { contextId: PROD, attach: 'pods', name: 'p', namespace: 'n' } });
-    await expect.element(page.getByText('Could not look for a Prometheus', { exact: false })).toBeVisible();
+    await expect.element(page.getByText('Could not look for a Prometheus or VictoriaMetrics', { exact: false })).toBeVisible();
 });
 
 // A cluster missing kube-state-metrics has some charts working and some not,

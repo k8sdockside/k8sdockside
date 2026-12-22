@@ -26,7 +26,8 @@
     let editingHex = $state(false);
 
     /**
-     * Where this cluster's Prometheus is, when the app could not work it out.
+     * Where this cluster's Prometheus or VictoriaMetrics is, when the app could
+     * not work it out.
      *
      * Shown here rather than in the app-wide settings because it is a fact about
      * one cluster, like its colour: the same install of this app talks to a
@@ -49,6 +50,35 @@
 
     let source = $derived(charting ? workspace.metricsSourceFor(context.id) : null);
     let configured = $derived(workspace.settings.contexts[context.id]?.metrics ?? '');
+
+    /**
+     * What to choose between, once there is a choice: a cluster with both a
+     * Prometheus and a VictoriaMetrics. The first is what is used when nothing
+     * is picked. An address somebody typed is listed too, so the row always
+     * shows what is in use.
+     */
+    let choices = $derived.by(() => {
+        const found = source?.found ?? [];
+        if (found.length < 2) return [];
+        const typed = configured && source && !found.some((f) => f.describe === source.describe);
+        return typed ? [...found, { describe: source?.describe || configured, product: '' }] : found;
+    });
+    let inUse = $derived(source?.describe || configured);
+
+    async function choose(event: Event): Promise<void> {
+        const select = event.currentTarget as HTMLSelectElement;
+        // The first is saved as no override at all, so discovery stays in
+        // charge and a cluster whose Prometheus moves is still found.
+        const value = select.value === choices[0]?.describe ? '' : select.value;
+        metricsError = await workspace.setMetricsEndpoint(context.id, value);
+        if (metricsError !== '') select.value = inUse;
+    }
+
+    function editMetrics(): void {
+        metricsDraft = configured;
+        metricsError = '';
+        editingMetrics = true;
+    }
 
     async function commitMetrics(): Promise<void> {
         metricsError = await workspace.setMetricsEndpoint(context.id, metricsDraft.trim());
@@ -152,21 +182,26 @@
                     }}
                 />
                 <button class="apply" onclick={() => void commitMetrics()}>Save</button>
+            {:else if choices.length > 0}
+                <select value={inUse} onchange={(e) => void choose(e)} aria-label="Where the graphs come from" title={inUse}>
+                    {#each choices as choice, i (choice.describe)}
+                        <option value={choice.describe}>
+                            {choice.product || 'Set here'} — {choice.describe}{i === 0 ? ' (default)' : ''}
+                        </option>
+                    {/each}
+                </select>
+                <button class="apply" onclick={editMetrics} title="Type another address">Other…</button>
             {:else}
                 <button
                     class="found"
-                    onclick={() => {
-                        metricsDraft = configured;
-                        metricsError = '';
-                        editingMetrics = true;
-                    }}
+                    onclick={editMetrics}
                     title={configured
                         ? 'Set for this cluster — click to change or clear'
-                        : 'Found automatically — click to point at a different Prometheus'}
+                        : 'Found automatically — click to point at a different Prometheus or VictoriaMetrics'}
                 >
                     {#if source?.available}
                         <span class="where">{source.describe}</span>
-                        <span class="how">{configured ? 'set here' : 'found'}</span>
+                        <span class="how">{source.product ? `${source.product}, ` : ''}{configured ? 'set here' : 'found'}</span>
                     {:else if source?.error}
                         <span class="where none">could not look</span>
                     {:else}
@@ -334,6 +369,12 @@
         flex: 0 0 auto;
         font-size: 9px;
         color: var(--text-faint);
+    }
+
+    .metrics select {
+        flex: 1 1 auto;
+        min-width: 0;
+        font-size: 11px;
     }
 
     .endpoint {

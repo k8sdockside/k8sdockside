@@ -25,7 +25,7 @@ import {
     type Plugin,
     type PluginCatalogue,
 } from '../../plugins/types';
-import { type MetricsSource } from '../../charts/adopt';
+import { type MetricsSourceChoice } from '../../charts/adopt';
 import { emptyCatalogue } from '../../theme/adopt';
 import {
     pickTheme,
@@ -275,7 +275,7 @@ export abstract class WorkspaceBase {
      * context id and filled in lazily, because working it out costs a list of
      * every Service in the cluster and most contexts are never looked at.
      */
-    metricsSources = $state<Record<string, MetricsSource>>({});
+    metricsSources = $state<Record<string, MetricsSourceChoice>>({});
     /**
      * The surfaces some installed plugin draws charts on: resource kinds,
      * `dashboard`, `overview`.

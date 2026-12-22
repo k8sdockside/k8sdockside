@@ -28,6 +28,33 @@ export interface MetricsSource {
     describe: string;
 }
 
+/** What answers PromQL somewhere in the cluster, as the settings row offers it. */
+export interface MetricsChoice {
+    /** The address, in the form the override takes. */
+    describe: string;
+    /** "Prometheus" or "VictoriaMetrics"; empty for an address somebody typed. */
+    product: string;
+}
+
+/** A source with what else there is to choose from, for the settings row. */
+export interface MetricsSourceChoice extends MetricsSource {
+    product: string;
+    /** Everything discovery found, best first: the first is used unless another is picked. */
+    found: MetricsChoice[];
+}
+
+function describeEndpoint(e: { namespace?: string; service?: string; port?: string; path?: string; url?: string }): string {
+    return e.url || (e.service ? `${e.namespace ?? ''}/${e.service}:${e.port ?? ''}${e.path ?? ''}` : '');
+}
+
+export function adoptSourceChoice(source: bindings.Source): MetricsSourceChoice {
+    return {
+        ...adoptSource(source),
+        product: source.endpoint?.product ?? '',
+        found: (source.found ?? []).map((e) => ({ describe: describeEndpoint(e), product: e.product ?? '' })),
+    };
+}
+
 export function adoptSource(source: bindings.Source): MetricsSource {
     const endpoint = {
         namespace: source.endpoint?.namespace ?? '',
@@ -43,7 +70,7 @@ export function adoptSource(source: bindings.Source): MetricsSource {
         configured: source.configured ?? '',
         available: source.available ?? false,
         error: source.error ?? '',
-        describe: endpoint.url || (endpoint.service ? `${endpoint.namespace}/${endpoint.service}:${endpoint.port}${endpoint.path}` : ''),
+        describe: describeEndpoint(endpoint),
     };
 }
 

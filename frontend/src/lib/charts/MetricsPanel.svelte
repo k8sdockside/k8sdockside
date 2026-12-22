@@ -108,6 +108,8 @@
         name;
         range;
         attempt;
+        // Picking another source redraws now rather than at the next refresh.
+        workspace.settings.contexts[contextId]?.metrics;
 
         let live = true;
         void (async () => {
@@ -188,11 +190,11 @@
                  need different things done about them, so they are never worded
                  the same way. -->
             {#if source.error}
-                <p class="note failed" title={source.error}>Could not look for a Prometheus — {source.error}</p>
+                <p class="note failed" title={source.error}>Could not look for a Prometheus or VictoriaMetrics — {source.error}</p>
             {:else}
                 <p class="note">
-                    No Prometheus found in this cluster. If there is one, point this context at it under
-                    the cluster's settings in the sidebar.
+                    No Prometheus or VictoriaMetrics found in this cluster. If there is one, point this
+                    context at it under the cluster's settings in the sidebar.
                 </p>
             {/if}
         {:else}

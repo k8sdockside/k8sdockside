@@ -26,7 +26,7 @@ type MetricsService struct {
 	plugins *PluginService
 
 	mu    sync.Mutex
-	found map[string]metrics.Endpoint
+	found map[string][]metrics.Endpoint
 }
 
 // NewMetricsService wires the service to the cluster connections and the plugin
@@ -37,7 +37,7 @@ func NewMetricsService(store *appconfig.Store, configs *KubeconfigService, watch
 		configs: configs,
 		watcher: watcher,
 		plugins: p,
-		found:   map[string]metrics.Endpoint{},
+		found:   map[string][]metrics.Endpoint{},
 	}
 }
 
@@ -54,11 +54,35 @@ type Source struct {
 	// nothing. A cluster that refused the request and a cluster with no
 	// Prometheus need different things said about them.
 	Error string `json:"error"`
+	// Found is everything discovery came up with, best first, for choosing
+	// between a Prometheus and a VictoriaMetrics in the same cluster. Only
+	// Source fills it in; a Panel has no use for it.
+	Found []metrics.Endpoint `json:"found"`
 }
 
-// Source resolves where one context's metrics come from: the override if there
-// is one, and otherwise whatever discovery finds.
+// Source is resolve for the settings view, which also offers the alternatives.
+//
+// They are looked for even when an override is set, or choosing one would take
+// the choice away. Failing to look is then not worth reporting: the override
+// works without it.
 func (s *MetricsService) Source(contextID string) Source {
+	out := s.resolve(contextID)
+	found, err := s.discover(contextID)
+	if err != nil {
+		return out
+	}
+	out.Found = found
+	for _, e := range found {
+		if e.Describe() == out.Endpoint.Describe() {
+			out.Endpoint.Product = e.Product
+		}
+	}
+	return out
+}
+
+// resolve works out where one context's metrics come from: the override if there
+// is one, and otherwise the best of what discovery finds.
+func (s *MetricsService) resolve(contextID string) Source {
 	configured := s.store.MetricsEndpoint(contextID)
 	out := Source{Configured: configured}
 
@@ -73,18 +97,21 @@ func (s *MetricsService) Source(contextID string) Source {
 		return out
 	}
 
-	endpoint, err := s.discover(contextID)
+	found, err := s.discover(contextID)
 	if err != nil {
 		out.Error = err.Error()
 		return out
 	}
-	out.Endpoint = endpoint
-	out.Available = !endpoint.Zero()
+	if len(found) > 0 {
+		out.Endpoint = found[0]
+		out.Available = true
+	}
 	return out
 }
 
-// discover finds a context's Prometheus, remembering the answer.
-func (s *MetricsService) discover(contextID string) (metrics.Endpoint, error) {
+// discover finds what a context has that answers PromQL, best first, and
+// remembers the answer.
+func (s *MetricsService) discover(contextID string) ([]metrics.Endpoint, error) {
 	s.mu.Lock()
 	cached, known := s.found[contextID]
 	s.mu.Unlock()
@@ -94,20 +121,20 @@ func (s *MetricsService) discover(contextID string) (metrics.Endpoint, error) {
 
 	ctx, ok := s.configs.lookup(contextID)
 	if !ok {
-		return metrics.Endpoint{}, fmt.Errorf("unknown context %q", contextID)
+		return nil, fmt.Errorf("unknown context %q", contextID)
 	}
 	services, err := s.watcher.PrometheusServices(ctx)
 	if err != nil {
 		// Not cached: an unreachable cluster now may be reachable in a minute,
 		// and caching "nothing" here would mean never looking again.
-		return metrics.Endpoint{}, err
+		return nil, err
 	}
 
-	endpoint := metrics.Discover(services)
+	found := metrics.Discover(services)
 	s.mu.Lock()
-	s.found[contextID] = endpoint
+	s.found[contextID] = found
 	s.mu.Unlock()
-	return endpoint, nil
+	return found, nil
 }
 
 // Rediscover forgets what was found for a context, so the next chart looks
@@ -171,7 +198,7 @@ func (s *MetricsService) Charts(contextID, surface, namespace, name string, minu
 		return panel
 	}
 
-	panel.Source = s.Source(contextID)
+	panel.Source = s.resolve(contextID)
 	if !panel.Source.Available {
 		return panel
 	}

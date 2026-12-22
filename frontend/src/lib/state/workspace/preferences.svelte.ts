@@ -15,7 +15,7 @@ import { terminals } from '../terminals.svelte';
 import { type DateTimeSettings } from '../../datetime.svelte';
 import { notices } from '../notices.svelte';
 import { rememberSection } from '../../components/settings/section.svelte';
-import { adoptSource, type MetricsSource } from '../../charts/adopt';
+import { adoptSourceChoice, type MetricsSourceChoice } from '../../charts/adopt';
 import { adoptCatalogue, adoptTokens } from '../../theme/adopt';
 import {
     message,
@@ -265,7 +265,7 @@ export abstract class WorkspacePreferences extends WorkspacePlugins {
      * from a component's render, and the context settings panel showing "…" for
      * a moment is better than the sidebar waiting on a cluster.
      */
-    metricsSourceFor(contextId: string): MetricsSource | null {
+    metricsSourceFor(contextId: string): MetricsSourceChoice | null {
         const known = this.metricsSources[contextId];
         if (known) return known;
         void this.loadMetricsSource(contextId);
@@ -279,7 +279,7 @@ export abstract class WorkspacePreferences extends WorkspacePlugins {
         this.loading.add(contextId);
         try {
             const source = await MetricsService.Source(contextId);
-            this.metricsSources = { ...this.metricsSources, [contextId]: adoptSource(source) };
+            this.metricsSources = { ...this.metricsSources, [contextId]: adoptSourceChoice(source) };
         } catch {
             // Left unanswered rather than recorded as a failure: the panel that
             // actually draws charts reports its own errors, and this is only
@@ -290,13 +290,13 @@ export abstract class WorkspacePreferences extends WorkspacePlugins {
     }
 
     /**
-     * Points a context at a Prometheus, or clears the override with an empty
+     * Points a context at a Prometheus or VictoriaMetrics, or clears the override with an empty
      * value. Returns the reason it was refused, or the empty string.
      */
     async setMetricsEndpoint(contextId: string, value: string): Promise<string> {
         try {
             const source = await MetricsService.SetEndpoint(contextId, value);
-            this.metricsSources = { ...this.metricsSources, [contextId]: adoptSource(source) };
+            this.metricsSources = { ...this.metricsSources, [contextId]: adoptSourceChoice(source) };
             this.settings = adoptSettings(await SettingsService.Get());
             return '';
         } catch (err) {
