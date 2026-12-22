@@ -476,6 +476,29 @@
         "official": true
     },
     {
+        "id": "victoriametrics",
+        "name": "VictoriaMetrics",
+        "tagline": "the metrics pipeline, end to end: scraping, storage, cardinality, queries and alerts",
+        "category": "observability",
+        "icon": "gauge",
+        "description": "Follows a sample through VictoriaMetrics: scraped by vmagent, written to storage, read by queries and rules. The overview has a live drawing of that pipeline and the same graphs as the Prometheus plugin, with both products on the same axes when a cluster runs both. Further pages show what fills the disk and when it will be full, every scrape target and why it is down, which metrics and labels make the most series and which nobody queries, the most expensive queries, and every rule vmalert runs. Finds installs made by the operator and by the Helm charts.",
+        "repo": "https://github.com/k8sdockside/victoriametrics.git",
+        "author": "K8s Dockside",
+        "authorUrl": "https://github.com/k8sdockside",
+        "detect": ["crd:vmsingles.operator.victoriametrics.com"],
+        "detectWorkloads": [
+            { "kind": "statefulsets", "selector": "app.kubernetes.io/name in (victoria-metrics-single, victoria-metrics-cluster)" },
+            { "kind": "deployments", "selector": "app.kubernetes.io/name in (victoria-metrics-single, victoria-metrics-cluster, victoria-metrics-agent)" }
+        ],
+        "links": [
+            { "label": "victoriametrics.com", "url": "https://victoriametrics.com/" },
+            { "label": "Documentation", "url": "https://docs.victoriametrics.com/" },
+            { "label": "Source", "url": "https://github.com/k8sdockside/victoriametrics" }
+        ],
+        "official": true,
+        "minAppVersion": "0.1.36"
+    },
+    {
         "id": "kubectl-panel",
         "name": "kubectl panel",
         "tagline": "the kubectl commands for what you are looking at",

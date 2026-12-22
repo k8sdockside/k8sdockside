@@ -55,6 +55,8 @@ const MARKED = new Map<string, string>([
     ['prometheus', 'prometheus.svg'],
     // rookceph, built into the app
     ['rookceph', 'rookceph.svg'],
+    // VictoriaMetrics
+    ['victoriametrics', 'victoriametrics.svg'],
     // vitistack, built into the app
     ['vitistack', 'vitistack.svg'],
 ]);

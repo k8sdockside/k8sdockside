@@ -99,6 +99,7 @@ definitions.
 | Image inventory | Images | K8s Dockside | [k8sdockside/image-inventory](https://github.com/k8sdockside/image-inventory) | — works on any cluster |
 | Optimization advisor | Cost & efficiency | K8s Dockside | [k8sdockside/optimization](https://github.com/k8sdockside/optimization) | — works on any cluster |
 | Descheduler | Cost & efficiency | K8s Dockside | [k8sdockside/descheduler](https://github.com/k8sdockside/descheduler) | its descheduler CronJob or Deployment — it has no custom resources |
+| VictoriaMetrics | Observability | K8s Dockside | [k8sdockside/victoriametrics](https://github.com/k8sdockside/victoriametrics) | `crd:vmsingles.operator.victoriametrics.com`, or a StatefulSet or Deployment from its single-server, cluster or agent Helm charts |
 | Pixel agents | Observability | K8s Dockside | [k8sdockside/pixelagents](https://github.com/k8sdockside/pixelagents) | — works on any cluster |
 | Blast radius | Platform | K8s Dockside | [k8sdockside/blastradius](https://github.com/k8sdockside/blastradius) | — works on any cluster |
 | Network policy matrix | Networking | K8s Dockside | [k8sdockside/networkpolicymatrix](https://github.com/k8sdockside/networkpolicymatrix) | — works on any cluster |
@@ -398,11 +399,11 @@ else.
 
 ### Where the data comes from
 
-The app looks for a Prometheus in the cluster and reaches it **through the API
-server's service proxy** — the same API server the kubeconfig already
-authenticates against. That means no port-forward, no second credential, and it
-works wherever the kubeconfig works, including through a bastion that only
-exposes the API server. It needs the `services/proxy` permission, which most
+The app looks for a Prometheus or a VictoriaMetrics in the cluster and reaches
+it **through the API server's service proxy** — the same API server the
+kubeconfig already authenticates against. That means no port-forward, no second
+credential, and it works wherever the kubeconfig works, including through a
+bastion that only exposes the API server. It needs the `services/proxy` permission, which most
 read-only roles include.
 
 Discovery looks for a Service labelled `app.kubernetes.io/name=prometheus` first,
@@ -416,6 +417,9 @@ server (`app.kubernetes.io/name` `vmsingle` or `victoria-metrics-single`) is
 queried as it is, and a cluster's `vmselect` under `/select/0/prometheus`, the
 path it serves the Prometheus API on. Both answer PromQL, so every chart works
 unchanged.
+
+A cluster with **both** uses the Prometheus until you choose otherwise: the
+context's **Metrics** setting then lists each one found, by product and address.
 
 When that finds the wrong thing or nothing, set the address on the context
 itself, in the sidebar's cluster settings panel:
