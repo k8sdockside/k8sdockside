@@ -89,6 +89,21 @@ export const PORT_FORWARDS = '__forwards__';
 export const ACCESS_OVERVIEW = '__access__';
 
 /**
+ * The Logs section, whose pages are all sentinel kinds like the two above: what
+ * every container has logged lately, by severity, time and source; those lines
+ * against the cluster's own events; the same
+ * lines gathered into the messages that keep coming back; and the containers
+ * that went down, with what they said last.
+ */
+export const LOG_OVERVIEW = '__logs__';
+export const LOG_TIMELINE = '__log-timeline__';
+export const LOG_MESSAGES = '__log-messages__';
+export const LOG_CRASHES = '__log-crashes__';
+
+/** The cluster's events: a kind it does serve, with a page of its own in Logs. */
+export const EVENTS = 'events';
+
+/**
  * The section the forwards live under. Named here because the sidebar hangs
  * the live list of them off this heading, and a group matched by a string
  * typed twice is a group that stops matching when one of them is renamed.
@@ -115,6 +130,8 @@ export interface NavItem {
     /** Resource kind passed to the backend, or DASHBOARD for the overview. */
     kind: string;
     label: string;
+    /** What its tab is called, where the label says too little without its section. */
+    title?: string;
     icon: string;
 }
 
@@ -139,7 +156,6 @@ export const NAV_GROUPS: NavGroup[] = [
         items: [
             { kind: 'nodes', label: 'Nodes', icon: 'server' },
             { kind: 'namespaces', label: 'Namespaces', icon: 'layers' },
-            { kind: 'events', label: 'Events', icon: 'bell' },
             { kind: 'leases', label: 'Leases', icon: 'clock' },
             // Who is standing for a lease, which is how the control plane
             // picks a leader among components of different versions.
@@ -162,6 +178,18 @@ export const NAV_GROUPS: NavGroup[] = [
             { kind: 'jobs', label: 'Jobs', icon: 'check' },
             { kind: 'cronjobs', label: 'Cron Jobs', icon: 'clock' },
             { kind: 'horizontalpodautoscalers', label: 'Horizontal Pod Autoscalers', icon: 'scale' },
+        ],
+    },
+    {
+        // Not kinds the cluster serves, but for the events, which are read
+        // for the same reason the logs are. See LOG_OVERVIEW.
+        label: 'Logs',
+        items: [
+            { kind: LOG_OVERVIEW, label: 'Overview', title: 'Log Overview', icon: 'priority' },
+            { kind: LOG_TIMELINE, label: 'Timeline', title: 'Log Timeline', icon: 'clock' },
+            { kind: EVENTS, label: 'Events', icon: 'bell' },
+            { kind: LOG_MESSAGES, label: 'Recurring Messages', icon: 'repeat' },
+            { kind: LOG_CRASHES, label: 'Crashes', icon: 'alert' },
         ],
     },
     {
@@ -463,7 +491,7 @@ export function labelFor(kind: string): string {
     if (kind === COMPARE) return 'Compare';
 
     const known = BY_KIND.get(kind);
-    if (known) return known.label;
+    if (known) return known.title ?? known.label;
 
     const plugin = PLUGIN_VIEWS.get(kind);
     if (plugin) return plugin.label;

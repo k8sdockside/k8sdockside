@@ -49,6 +49,11 @@ type ContextPrefs struct {
 	// RestartsPeriod is how many days back the dashboard's restart history
 	// reaches here; 0 is all of it, which is the default.
 	RestartsPeriod int `json:"restartsPeriod,omitzero"`
+	// Pages is how the user left each page of the Logs section here -- its
+	// filters, order, namespaces and time window -- keyed by the page's kind.
+	// The value is the page's own JSON, which nothing on this side reads.
+	// Written only by SetPageState.
+	Pages map[string]string `json:"pages,omitempty"`
 }
 
 // ColumnPrefs is what the user changed about one kind's table: the widths they
@@ -85,7 +90,7 @@ func (c ColumnPrefs) isEmpty() bool {
 // every group here", which is a choice and not the absence of one.
 func (p ContextPrefs) isEmpty() bool {
 	return p.Alias == "" && p.Color == "" && p.Metrics == "" && p.CollapsedGroups == nil && len(p.Columns) == 0 &&
-		len(p.Tools) == 0 && p.RestartsSeen == "" && p.RestartsPeriod == 0
+		len(p.Tools) == 0 && len(p.Pages) == 0 && p.RestartsSeen == "" && p.RestartsPeriod == 0
 }
 
 // TabRef identifies one open tab: a kubeconfig context and the resource kind

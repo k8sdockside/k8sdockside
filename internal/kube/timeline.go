@@ -95,20 +95,6 @@ func timelineOf(items []unstructured.Unstructured, from time.Time) ([]TimelineEv
 		if at.IsZero() || at.Before(from) {
 			continue
 		}
-		first := parseEventTime(nestedString(e, "firstTimestamp"))
-		if first.IsZero() {
-			first = parseEventTime(nestedString(e, "eventTime"))
-		}
-		if first.IsZero() || first.After(at) {
-			first = at
-		}
-		count := int(nestedInt(e, "count"))
-		if series := nestedInt(e, "series", "count"); series > 0 {
-			count = int(series)
-		}
-		if count < 1 {
-			count = 1
-		}
 		message := nestedString(e, "message")
 		if message == "" {
 			message = nestedString(e, "note")
@@ -117,13 +103,13 @@ func timelineOf(items []unstructured.Unstructured, from time.Time) ([]TimelineEv
 			at: at,
 			event: TimelineEvent{
 				At:              at.UTC().Format(time.RFC3339),
-				First:           first.UTC().Format(time.RFC3339),
+				First:           eventFirst(e).UTC().Format(time.RFC3339),
 				Type:            nestedString(e, "type"),
 				Reason:          nestedString(e, "reason"),
 				Object:          nestedString(e, "involvedObject", "kind") + "/" + nestedString(e, "involvedObject", "name"),
 				ObjectNamespace: nestedString(e, "involvedObject", "namespace"),
 				Message:         message,
-				Count:           count,
+				Count:           eventCount(e),
 				Namespace:       e.GetNamespace(),
 				Name:            e.GetName(),
 			},
@@ -140,4 +126,27 @@ func timelineOf(items []unstructured.Unstructured, from time.Time) ([]TimelineEv
 		out[i] = kept[i].event
 	}
 	return out, truncated
+}
+
+// eventFirst is when an event first happened: the same as eventTime unless it
+// repeated.
+func eventFirst(e *unstructured.Unstructured) time.Time {
+	last := eventTime(e)
+	first := parseEventTime(nestedString(e, "firstTimestamp"))
+	if first.IsZero() {
+		first = parseEventTime(nestedString(e, "eventTime"))
+	}
+	if first.IsZero() || first.After(last) {
+		return last
+	}
+	return first
+}
+
+// eventCount is how many times an event happened, which the older and the newer
+// kind of event count in different fields.
+func eventCount(e *unstructured.Unstructured) int {
+	if series := nestedInt(e, "series", "count"); series > 0 {
+		return int(series)
+	}
+	return max(1, int(nestedInt(e, "count")))
 }

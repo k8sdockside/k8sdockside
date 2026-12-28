@@ -660,6 +660,7 @@ func clone(s Settings) Settings {
 			}
 			v.Tools = tools
 		}
+		v.Pages = maps.Clone(v.Pages)
 		out.Contexts[k] = v
 	}
 	return out

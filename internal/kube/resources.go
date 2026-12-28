@@ -44,6 +44,9 @@ type Cell struct {
 	// write it as the user likes dates written -- or show it on hover when the
 	// cell reads as an age. Empty for every other cell.
 	At string `json:"at,omitempty"`
+	// Ref is the object the cell names, for a view to link to. Only an event's
+	// involved object carries one.
+	Ref *Ref `json:"ref,omitempty"`
 	// Sort is compared in place of Text where the two do not share an order.
 	// An age reads "3d" but belongs in seconds; a volume reads "500Mi" but
 	// belongs in bytes. Sorting the text would put "5m" before "2h" before

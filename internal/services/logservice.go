@@ -69,6 +69,37 @@ func (s *LogService) Containers(contextID, kind, namespace, name string) ([]kube
 	return s.watcher.LogContainers(kc, kind, namespace, name)
 }
 
+// Overview reads what every container in the given namespaces logged over the
+// last `minutes` minutes, or in the whole cluster when none are given. A single
+// read rather than a stream: following hundreds of containers at once would
+// cost the cluster far more than an overview is worth.
+func (s *LogService) Overview(contextID string, namespaces []string, minutes int) (kube.LogOverview, error) {
+	kc, err := s.resolve(contextID)
+	if err != nil {
+		return kube.LogOverview{Entries: []kube.LogEntry{}, Failed: []kube.LogFailure{}}, err
+	}
+	return s.watcher.LogOverview(kc, namespaces, minutes)
+}
+
+// Crashes lists the containers in the given namespaces, or in the whole cluster
+// when none are given, that have crashed or restarted.
+func (s *LogService) Crashes(contextID string, namespaces []string) ([]kube.Crash, error) {
+	kc, err := s.resolve(contextID)
+	if err != nil {
+		return []kube.Crash{}, err
+	}
+	return s.watcher.Crashes(kc, namespaces)
+}
+
+// CrashLog reads the last lines a crashed container wrote before it went down.
+func (s *LogService) CrashLog(contextID, namespace, pod, container string, previous bool) ([]kube.LogEntry, error) {
+	kc, err := s.resolve(contextID)
+	if err != nil {
+		return []kube.LogEntry{}, err
+	}
+	return s.watcher.CrashLog(kc, namespace, pod, container, previous)
+}
+
 // Open starts following an object's logs and returns the ID its lines will
 // arrive under. An empty `containers` follows all of them.
 //

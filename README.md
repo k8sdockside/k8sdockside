@@ -212,7 +212,10 @@ Results arrive cluster by cluster, and a Secret's values are never read.
 A shell in any container, or on a node, in the app's dock or in your own
 terminal. A local terminal in the dock, like Lens has: your own shell, with
 `kubectl` and `helm` pointed at the one cluster you opened it from (desktop
-app; macOS, Linux and Windows). Live logs per container. Port forwards that
+app; macOS, Linux and Windows). Live logs per container. A log overview of the whole
+cluster: lines charted by severity over time, with search, filters and
+sorting, the cluster's events live on a page of their own and on the same time axis as the logs, the messages that keep coming back, and the last words of containers
+that crashed. Port forwards that
 work out the pod's port from the service for you, and are remembered between
 sessions.
 

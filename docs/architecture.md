@@ -83,7 +83,7 @@ internal/services/           the services the frontend calls, wired together in 
   budgetservice.go           what a cluster, node, namespace or pod has, has promised, and is using,
                              plus the CPU delay read straight from the kubelets
   actionservice.go           scale, restart, cordon, drain, delete, and the bulk forms of them
-  logservice.go              log streams, per container
+  logservice.go              log streams, per container, and the log overview
   helmservice.go             releases read from their Secrets, and the helm binary for the rest
   themeservice.go            the theme catalogue, and the folders it is read from
   pluginservice.go           the solution plugins, and each one's per-cluster overview

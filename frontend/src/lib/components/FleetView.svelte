@@ -221,7 +221,20 @@
                             {health.pods.restartedRecently}
                         </td>
                         <td class="warnings" title={health.warningReasons.map((r) => `${r.reason}: ${r.count}`).join('\n')}>
-                            <span class="num {tone(health.warnings, 'warn')}">{health.warnings}</span>
+                            {#if health.warnings > 0}
+                                <button
+                                    class="inline warnings-link"
+                                    aria-label="Show the {health.warnings} warnings of the last hour"
+                                    onclick={(e) => {
+                                        e.stopPropagation();
+                                        workspace.showWarnings(row.id);
+                                    }}
+                                >
+                                    {health.warnings}
+                                </button>
+                            {:else}
+                                <span class="num">{health.warnings}</span>
+                            {/if}
                             {#if health.warningReasons[0]}
                                 <span class="reason">{health.warningReasons[0].reason}</span>
                             {/if}
@@ -441,5 +454,10 @@
         cursor: pointer;
         text-decoration: underline;
         text-underline-offset: 2px;
+    }
+
+    .inline.warnings-link {
+        margin-left: 0;
+        color: var(--warn);
     }
 </style>

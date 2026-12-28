@@ -112,4 +112,5 @@ export const SettingsService = {
     SetLayout: vi.fn().mockResolvedValue({}),
     SetPreferences: vi.fn().mockResolvedValue({}),
     SetContextPrefs: vi.fn().mockResolvedValue({}),
+    SetPageState: vi.fn().mockResolvedValue(undefined),
 };

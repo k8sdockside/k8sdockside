@@ -122,6 +122,12 @@ func (s *SettingsService) SetContextPrefs(id string, prefs appconfig.ContextPref
 	return s.store.SetContextPrefs(id, prefs)
 }
 
+// SetPageState saves how one page of the Logs section was left in one context.
+// It answers without the settings, since the page already shows what it saved.
+func (s *SettingsService) SetPageState(contextID, page, state string) error {
+	return s.store.SetPageState(contextID, page, state)
+}
+
 // SetLayout saves the sidebar width and the detail panel's dock and size.
 func (s *SettingsService) SetLayout(layout appconfig.Layout) (appconfig.Settings, error) {
 	return s.store.SetLayout(layout)

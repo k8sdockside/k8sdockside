@@ -17,7 +17,7 @@
 <script lang="ts">
     import { tick, untrack } from 'svelte';
     import Icon from './Icon.svelte';
-    import { labelFor } from '../catalogue';
+    import { EVENTS, labelFor } from '../catalogue';
     import { detail } from '../state/detail.svelte';
     import { clusters } from '../state/health.svelte';
     import { search, type ClusterProgress, type Scope, type SearchHit } from '../state/search.svelte';
@@ -173,6 +173,11 @@
             return;
         }
         const tabKind = link?.tabKind ?? hit.kind;
+        if (tabKind === EVENTS) {
+            workspace.openEvent(hit.contextId, hit);
+            close();
+            return;
+        }
         views.focusName(resourceTabId(hit.contextId, tabKind), hit.name, hit.namespace);
         workspace.openTab(hit.contextId, tabKind);
         void detail.open({ contextId: hit.contextId, kind: hit.kind, namespace: hit.namespace, name: hit.name });

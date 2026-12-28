@@ -2,6 +2,7 @@ import { beforeEach, expect, test, vi } from 'vitest';
 import { page } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
 import { detail } from '../state/detail.svelte';
+import { eventFocus } from '../state/eventfocus.svelte';
 
 // What is worth testing in a real browser here is the state the whole feature
 // exists for: the plugin is installed on this machine and the solution is not
@@ -185,13 +186,14 @@ test('a counter opens the list of what it counts', async () => {
     expect(workspace.tabs.map((t) => [t.contextId, t.kind])).toContainEqual([PROD, 'pods']);
 });
 
-test('an event opens its own report', async () => {
+test('an event opens on the Events page', async () => {
     render(Dashboard, { contextId: PROD });
     await expect.element(page.getByText('BackOff')).toBeVisible();
 
     await page.getByText('BackOff').click();
 
-    expect(detail.target).toEqual({ contextId: PROD, kind: 'events', namespace: 'default', name: 'web.1' });
+    expect(workspace.tabs.map((t) => [t.contextId, t.kind])).toContainEqual([PROD, 'events']);
+    expect(eventFocus.take(PROD)).toEqual({ event: { namespace: 'default', name: 'web.1' } });
 });
 
 // The dashboard used to read the cluster once, when the tab opened, and never
@@ -382,7 +384,7 @@ test('a client certificate close to expiry is called out in the header', async (
     await expect.element(page.getByText(/expires\s+in 6 days/)).toBeVisible();
 });
 
-test('the event timeline draws each event and opens its report', async () => {
+test('the event timeline draws each event and opens it on the Events page', async () => {
     vi.mocked(ResourceService.EventTimeline).mockResolvedValue({
         from: new Date(Date.now() - 3600_000).toISOString(),
         to: new Date().toISOString(),
@@ -402,7 +404,8 @@ test('the event timeline draws each event and opens its report', async () => {
     await expect.element(mark).toBeInTheDocument();
     await mark.click();
 
-    expect(detail.target).toEqual({ contextId: PROD, kind: 'events', namespace: 'default', name: 'web-1.abc' });
+    expect(workspace.tabs.map((t) => [t.contextId, t.kind])).toContainEqual([PROD, 'events']);
+    expect(eventFocus.take(PROD)).toEqual({ event: { namespace: 'default', name: 'web-1.abc' } });
 });
 
 // A restart count lives as long as the pod: a node reboot two weeks ago leaves

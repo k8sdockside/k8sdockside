@@ -1628,6 +1628,50 @@ func TestASnoozeOutlastsARestartAndNonsenseIsDropped(t *testing.T) {
 	}
 }
 
+// The filters of a log page are per page and per cluster, survive a restart,
+// and are not lost to the window saving what else it knows about the cluster.
+func TestPageStateIsKeptPerPageAndCluster(t *testing.T) {
+	path := tempSettings(t)
+	store, err := openAt(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, w := range [][3]string{
+		{"a", "events", `{"query":"web"}`},
+		{"a", "__logs__", `{"query":"api"}`},
+		{"b", "events", `{"query":"db"}`},
+	} {
+		if err := store.SetPageState(w[0], w[1], w[2]); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := store.SetContextPrefs("a", ContextPrefs{Alias: "Prod"}); err != nil {
+		t.Fatal(err)
+	}
+
+	again, err := openAt(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := again.Get().Contexts
+	if got["a"].Alias != "Prod" || got["a"].Pages["events"] != `{"query":"web"}` || got["a"].Pages["__logs__"] != `{"query":"api"}` {
+		t.Errorf("a = %+v", got["a"])
+	}
+	if got["b"].Pages["events"] != `{"query":"db"}` {
+		t.Errorf("b = %+v", got["b"])
+	}
+
+	if err := store.SetPageState("b", "events", "not json"); err == nil {
+		t.Error("took something that is not JSON")
+	}
+	if err := store.SetPageState("b", "events", ""); err != nil {
+		t.Fatal(err)
+	}
+	if _, still := store.Get().Contexts["b"]; still {
+		t.Error("a context with nothing left to say is still there")
+	}
+}
+
 func TestToolFilesSurviveTheWindowsWrites(t *testing.T) {
 	store := openIn(t)
 	if _, err := store.SetToolFile("ctx", "acme/acmectl", "config", "/home/me/.acme/config"); err != nil {

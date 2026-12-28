@@ -93,7 +93,33 @@ func (c *clusterClient) columnsFor(kind string, namespaced bool) ([]column, erro
 	if !ok {
 		return nil, fmt.Errorf("no columns defined for %s", kind)
 	}
+	if kind == KindEvents {
+		cols = c.linkInvolved(cols)
+	}
 	return withNamespace(cols, namespaced), nil
+}
+
+// linkInvolved has the events' Involved Object column say which object that is,
+// for a view to open. It takes the cluster to answer: an event names a kind,
+// and the app opens a custom resource by its plural.
+func (c *clusterClient) linkInvolved(cols []column) []column {
+	out := slices.Clone(cols)
+	for i := range out {
+		if out[i].Name != "Involved Object" {
+			continue
+		}
+		plain := out[i].From
+		out[i].From = func(u *unstructured.Unstructured) Cell {
+			cell := plain(u)
+			cell.Ref = &Ref{
+				Kind:      c.kindFor(nestedString(u, "involvedObject", "apiVersion"), nestedString(u, "involvedObject", "kind")),
+				Namespace: nestedString(u, "involvedObject", "namespace"),
+				Name:      nestedString(u, "involvedObject", "name"),
+			}
+			return cell
+		}
+	}
+	return out
 }
 
 // withNamespace inserts the Namespace column after Name for namespaced kinds.
@@ -361,9 +387,9 @@ var builtinColumns = map[string][]column{
 		{Name: "Involved Object", From: func(u *unstructured.Unstructured) Cell {
 			return muted(nestedString(u, "involvedObject", "kind") + "/" + nestedString(u, "involvedObject", "name"))
 		}},
-		{Name: "Last Seen", From: func(u *unstructured.Unstructured) Cell {
-			return timeCell(parseTime(lastSeen(u)))
-		}},
+		{Name: "Count", From: func(u *unstructured.Unstructured) Cell { return number(eventCount(u)) }},
+		{Name: "First Seen", From: func(u *unstructured.Unstructured) Cell { return timeCell(eventFirst(u)) }},
+		{Name: "Last Seen", From: func(u *unstructured.Unstructured) Cell { return timeCell(eventTime(u)) }},
 	},
 
 	// ---- Gateway API -------------------------------------------------------

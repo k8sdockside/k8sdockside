@@ -18,6 +18,11 @@
     import type { Snippet } from 'svelte';
     import {
         ACCESS_OVERVIEW,
+        LOG_OVERVIEW,
+        LOG_TIMELINE,
+        LOG_MESSAGES,
+        LOG_CRASHES,
+        EVENTS,
         DASHBOARD,
         PORT_FORWARDS,
         SETTINGS,
@@ -42,6 +47,11 @@
     import { isAppTab, isSettingsTab, workspace } from '../state/workspace.svelte';
     import { viewport } from '../state/viewport.svelte';
     import AccessOverview from '../access/AccessOverview.svelte';
+    import LogOverview from '../logs/LogOverview.svelte';
+    import LogTimeline from '../logs/LogTimeline.svelte';
+    import LogMessages from '../logs/LogMessages.svelte';
+    import LogCrashes from '../logs/LogCrashes.svelte';
+    import EventsPage from '../logs/EventsPage.svelte';
     import Dashboard from './Dashboard.svelte';
     import DetailPanel from './DetailPanel.svelte';
     import Icon from './Icon.svelte';
@@ -392,6 +402,16 @@
                             <PortForwards contextId={active.contextId} />
                         {:else if active.kind === ACCESS_OVERVIEW}
                             <AccessOverview contextId={active.contextId} />
+                        {:else if active.kind === LOG_OVERVIEW}
+                            <LogOverview contextId={active.contextId} />
+                        {:else if active.kind === LOG_TIMELINE}
+                            <LogTimeline contextId={active.contextId} />
+                        {:else if active.kind === LOG_MESSAGES}
+                            <LogMessages contextId={active.contextId} />
+                        {:else if active.kind === LOG_CRASHES}
+                            <LogCrashes contextId={active.contextId} />
+                        {:else if active.kind === EVENTS}
+                            <EventsPage contextId={active.contextId} />
                         {:else if isPluginOverview(active.kind) && workspace.pluginFor(active.kind)?.overview}
                             {const owner = $derived(workspace.pluginFor(active.kind)!)}
                             <!-- A plugin that draws its own landing page, with the

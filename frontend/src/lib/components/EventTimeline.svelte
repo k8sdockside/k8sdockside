@@ -8,17 +8,19 @@
 
   An event that repeated is a bar from its first time to its last, thicker the
   more often it happened; one that happened once is a dot. Warnings are drawn
-  in the warning colour and put at the top. A mark opens the event's report.
+  in the warning colour and put at the top. A mark opens the event
+  on the Events page.
 -->
 <script lang="ts">
     import { formatDateTime, formatDay, formatTime } from '../datetime.svelte';
     import { ResourceService } from '../../../bindings/github.com/k8sdockside/k8sdockside/internal/services';
     import type * as kube from '../../../bindings/github.com/k8sdockside/k8sdockside/internal/kube/models.js';
     import { adoptTimeline, type Timeline } from '../state/adopt';
-    import { detail } from '../state/detail.svelte';
     import { fields } from '../state/fields';
     import { resourceTabId } from '../state/panes';
+    import { workspace } from '../state/workspace.svelte';
     import { DASHBOARD } from '../catalogue';
+    import { lanesOf } from '../events';
     import { untrack } from 'svelte';
 
     interface Props {
@@ -88,41 +90,7 @@
 
     let events = $derived((timeline?.events ?? []).filter((e) => !warningsOnly || e.type === 'Warning'));
 
-    interface Lane {
-        reason: string;
-        warning: boolean;
-        count: number;
-        events: kube.TimelineEvent[];
-    }
-
-    /** One row per reason, warnings first, busiest first; the tail folded into one. */
-    let lanes = $derived.by((): Lane[] => {
-        const by = new Map<string, Lane>();
-        for (const e of events) {
-            const reason = e.reason || '(no reason)';
-            let lane = by.get(reason);
-            if (!lane) {
-                lane = { reason, warning: false, count: 0, events: [] };
-                by.set(reason, lane);
-            }
-            lane.events.push(e);
-            lane.count += e.count;
-            if (e.type === 'Warning') lane.warning = true;
-        }
-        const sorted = [...by.values()].sort(
-            (a, b) => Number(b.warning) - Number(a.warning) || b.count - a.count || a.reason.localeCompare(b.reason),
-        );
-        if (sorted.length <= LANES) return sorted;
-        const kept = sorted.slice(0, LANES - 1);
-        const rest = sorted.slice(LANES - 1);
-        kept.push({
-            reason: `${rest.length} other reasons`,
-            warning: rest.some((l) => l.warning),
-            count: rest.reduce((n, l) => n + l.count, 0),
-            events: rest.flatMap((l) => l.events),
-        });
-        return kept;
-    });
+    let lanes = $derived(lanesOf(events, LANES));
 
     let from = $derived(timeline ? new Date(timeline.from).getTime() : Date.now() - minutes * 60_000);
     let to = $derived(timeline ? new Date(timeline.to).getTime() : Date.now());
@@ -165,7 +133,7 @@
     }
 
     function open(e: kube.TimelineEvent): void {
-        void detail.open({ contextId, kind: 'events', namespace: e.namespace, name: e.name });
+        workspace.openEvent(contextId, e);
     }
 
     function onKey(event: KeyboardEvent, e: kube.TimelineEvent): void {

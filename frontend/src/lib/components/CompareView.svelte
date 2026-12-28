@@ -13,7 +13,7 @@
 <script lang="ts">
     import { onMount, untrack } from 'svelte';
     import { ResourceService } from '../../../bindings/github.com/k8sdockside/k8sdockside/internal/services';
-    import { COMPARE, NAV_GROUPS, PORT_FORWARDS, ACCESS_OVERVIEW, labelFor } from '../catalogue';
+    import { COMPARE, NAV_GROUPS, PORT_FORWARDS, ACCESS_OVERVIEW, LOG_CRASHES, LOG_MESSAGES, LOG_OVERVIEW, LOG_TIMELINE, labelFor } from '../catalogue';
     import { adoptComparison, type Comparison } from '../state/adopt';
     import { compare } from '../state/compare.svelte';
     import { fields } from '../state/fields';
@@ -63,7 +63,7 @@
     /** The kinds offered in the list: the sidebar's, less the views that are not objects. */
     const KINDS = NAV_GROUPS.flatMap((g) => g.items)
         .map((i) => i.kind)
-        .filter((k) => k !== PORT_FORWARDS && k !== ACCESS_OVERVIEW);
+        .filter((k) => ![PORT_FORWARDS, ACCESS_OVERVIEW, LOG_OVERVIEW, LOG_TIMELINE, LOG_MESSAGES, LOG_CRASHES].includes(k));
 
     let ready = $derived(leftContext !== '' && rightContext !== '' && kind.trim() !== '' && name.trim() !== '');
 

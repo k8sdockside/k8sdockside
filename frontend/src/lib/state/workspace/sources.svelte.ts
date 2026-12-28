@@ -13,6 +13,7 @@ import { fleet } from '../fleet.svelte';
 import { notices } from '../notices.svelte';
 import { session } from '../session.svelte';
 import { detail } from '../detail.svelte';
+import { pageState } from '../../logs/pagestate';
 import {
     isAppTab,
     message,
@@ -25,7 +26,9 @@ export abstract class WorkspaceSources extends WorkspaceBase {
     /** Loads settings and kubeconfigs, then restores the tabs from last time. */
     async load(): Promise<void> {
         try {
-            this.settings = adoptSettings(await SettingsService.Get());
+            const saved = await SettingsService.Get();
+            this.settings = adoptSettings(saved);
+            pageState.load(saved);
             this.configPath = await SettingsService.ConfigPath();
         } catch (err) {
             notices.fail(`Could not read settings: ${message(err)}`);

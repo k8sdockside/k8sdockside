@@ -4,6 +4,7 @@
 package appconfig
 
 import (
+	"encoding/json"
 	"errors"
 	"maps"
 	"path/filepath"
@@ -16,9 +17,11 @@ func (s *Store) SetContextPrefs(id string, prefs ContextPrefs) (Settings, error)
 		return s.Get(), errors.New("context id is required")
 	}
 	return s.update(func(d *Settings) {
-		// The tools' files are SetToolFile's alone: the window writes this
-		// whole record from its own copy, which does not carry them.
+		// The tools' files are SetToolFile's alone, and the pages SetPageState's:
+		// the window writes this whole record from its own copy, which does not
+		// carry them.
 		prefs.Tools = d.Contexts[id].Tools
+		prefs.Pages = d.Contexts[id].Pages
 		// A folding override is a preference in its own right, so a context
 		// carrying only that one is kept -- see ContextPrefs.isEmpty.
 		if prefs.isEmpty() {
@@ -64,6 +67,43 @@ func (s *Store) ToolFiles(contextID, tool string) map[string]string {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return maps.Clone(s.data.Contexts[contextID].Tools[tool])
+}
+
+// maxPageState is far more than a page's filters come to, and keeps a mistake
+// from growing the settings file.
+const maxPageState = 16 << 10
+
+// SetPageState records how one page of the Logs section was left in a context,
+// as JSON of the page's own making. An empty state forgets it.
+func (s *Store) SetPageState(contextID, page, state string) error {
+	if contextID == "" || page == "" {
+		return errors.New("context and page are required")
+	}
+	if len(state) > maxPageState {
+		return errors.New("that is too much to remember for one page")
+	}
+	if state != "" && !json.Valid([]byte(state)) {
+		return errors.New("a page's state has to be JSON")
+	}
+	_, err := s.update(func(d *Settings) {
+		prefs := d.Contexts[contextID]
+		pages := maps.Clone(prefs.Pages)
+		if pages == nil {
+			pages = map[string]string{}
+		}
+		if state == "" {
+			delete(pages, page)
+		} else {
+			pages[page] = state
+		}
+		prefs.Pages = pages
+		if prefs.isEmpty() {
+			delete(d.Contexts, contextID)
+			return
+		}
+		d.Contexts[contextID] = prefs
+	})
+	return err
 }
 
 // SetToolFile records the file chosen for one of a plugin tool's files in a

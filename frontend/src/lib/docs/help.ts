@@ -255,7 +255,7 @@ export const HELP: Page = {
                 {
                     type: 'list',
                     items: [
-                        'The **Dashboard** at the top of every context counts nodes, pods, deployments and namespaces — each tile opens its list — shows capacity against requests, limits and live usage, and ends with recent events. An event opens its own report.',
+                        'The **Dashboard** at the top of every context counts nodes, pods, deployments and namespaces — each tile opens its list — shows capacity against requests, limits and live usage, and ends with recent events. An event opens on the **Events** page, under Logs, where events are filtered by type, reason, object and time, and sorted by any column.',
                         '**Resources** reads capacity, allocatable, requests and limits from the API server, so it works on a cluster with no monitoring at all. Live usage comes from metrics-server when there is one, or from Prometheus through a plugin.',
                         '**Charts** come from the cluster’s Prometheus or VictoriaMetrics, which is found automatically and reached through the API server’s service proxy: no port forward and no second credential. When a cluster has both, choose between them under **Metrics** in the context’s settings; the Prometheus is used until you do. When discovery finds the wrong one, or none, set the endpoint under the context’s settings at the foot of the sidebar as `namespace/service:port` or an `http(s)://` address.',
                         'The **time range** above a set of charts applies to all of them, so they can be compared.',

@@ -10,6 +10,7 @@ import { DEBUG_SESSION, LOCAL_SHELL, terminals, TOOL_CONSOLE, VM_CONSOLE } from 
 import type { DebugRequest } from '../debug.svelte';
 import { fields } from '../fields';
 import { views } from '../views';
+import { eventFocus } from '../eventfocus.svelte';
 import {
     CLUSTERS_TAB_ID,
     DETAILS_TAB_ID,
@@ -31,6 +32,7 @@ import {
     KUBERNETES,
     FLEET,
     COMPARE,
+    EVENTS,
     PLUGINS_GROUP,
     DEFINITIONS_GROUP,
     groupForKind,
@@ -138,6 +140,18 @@ export abstract class WorkspaceTabs extends WorkspaceContexts {
     showPodsMatching(contextId: string, query: string): void {
         views.focusQuery(resourceTabId(contextId, PODS), query);
         this.openTab(contextId, PODS);
+    }
+
+    /** Opens the Events page on one event, which is where every event shown elsewhere leads. */
+    openEvent(contextId: string, event: { namespace: string; name: string }): void {
+        eventFocus.request(contextId, { event: { namespace: event.namespace, name: event.name } });
+        this.openTab(contextId, EVENTS);
+    }
+
+    /** Opens the Events page on the last hour's warnings, which is what the fleet view counts. */
+    showWarnings(contextId: string): void {
+        eventFocus.request(contextId, { warnings: true });
+        this.openTab(contextId, EVENTS);
     }
 
     /**

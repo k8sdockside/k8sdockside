@@ -623,6 +623,53 @@ func TestEventsComeBackMostRecentFirst(t *testing.T) {
 	}
 }
 
+// What the events page shows beyond the message: how often, since when, and a
+// way to the object -- whose kind is a core Service's only in the core group.
+func TestEventsSayHowOftenAndWhatTheyAreAbout(t *testing.T) {
+	cols, err := (&clusterClient{}).columnsFor(KindEvents, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	now := time.Now().UTC().Truncate(time.Second)
+	repeated := obj(map[string]any{
+		"metadata":       map[string]any{"name": "worker.1", "namespace": "default"},
+		"involvedObject": map[string]any{"apiVersion": "v1", "kind": "Node", "name": "worker"},
+		"count":          int64(9),
+		"firstTimestamp": now.Add(-time.Hour).Format(time.RFC3339),
+		"lastTimestamp":  now.Add(-time.Minute).Format(time.RFC3339),
+	})
+	series := obj(map[string]any{
+		"metadata":       map[string]any{"name": "web.1", "namespace": "shop"},
+		"involvedObject": map[string]any{"apiVersion": "apps/v1", "kind": "Deployment", "name": "web", "namespace": "shop"},
+		"eventTime":      now.Add(-time.Hour).Format(time.RFC3339Nano),
+		"series":         map[string]any{"count": int64(4), "lastObservedTime": now.Format(time.RFC3339Nano)},
+	})
+
+	table := buildLiveTable(KindEvents, cols, true, []*unstructured.Unstructured{repeated, series})
+	cell := func(row int, name string) Cell { return table.Rows[row].Cells[slices.Index(table.Columns, name)] }
+
+	for row, want := range []struct {
+		count, first, last string
+		ref                Ref
+	}{
+		{"4", now.Add(-time.Hour).Format(time.RFC3339), now.Format(time.RFC3339), Ref{Kind: KindDeployments, Namespace: "shop", Name: "web"}},
+		{"9", now.Add(-time.Hour).Format(time.RFC3339), now.Add(-time.Minute).Format(time.RFC3339), Ref{Kind: KindNodes, Name: "worker"}},
+	} {
+		if got := cell(row, "Count").Text; got != want.count {
+			t.Errorf("row %d: count = %q, want %q", row, got, want.count)
+		}
+		if got := cell(row, "First Seen").At; got != want.first {
+			t.Errorf("row %d: first seen = %q, want %q", row, got, want.first)
+		}
+		if got := cell(row, "Last Seen").At; got != want.last {
+			t.Errorf("row %d: last seen = %q, want %q", row, got, want.last)
+		}
+		if got := cell(row, "Involved Object").Ref; got == nil || *got != want.ref {
+			t.Errorf("row %d: ref = %+v, want %+v", row, got, want.ref)
+		}
+	}
+}
+
 func TestEventsStayOrderedAsTheyArrive(t *testing.T) {
 	// A watch delivers changes in no particular order; the table has to be
 	// sorted on every projection, not merely seeded that way.

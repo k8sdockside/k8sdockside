@@ -691,14 +691,13 @@
                 <p class="status quiet">{overview.events.error}</p>
             {:else}
                 <div class="events-table">
-                    <!-- A row opens the event's own report, as a row in the
-                         Events list does. -->
+                    <!-- A row opens the event where it belongs, among the
+                         others on the Events page. -->
                     <SortableTable
                         columns={overview.events.columns}
                         rows={overview.events.rows}
                         empty="Nothing to report."
-                        onselect={(row) =>
-                            void detail.open({ contextId, kind: 'events', namespace: row.namespace, name: row.name })}
+                        onselect={(row) => workspace.openEvent(contextId, row)}
                     />
                 </div>
             {/if}
