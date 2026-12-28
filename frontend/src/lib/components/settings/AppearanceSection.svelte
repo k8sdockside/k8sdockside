@@ -84,8 +84,7 @@
             <div class="presets">
                 {#each PRESETS as preset (preset)}
                     <button
-                        class="preset"
-                        class:current={zoomPercent === preset}
+                        class={['preset', { current: zoomPercent === preset }]}
                         onclick={() => workspace.setZoom(preset / 100)}
                     >
                         {preset}%

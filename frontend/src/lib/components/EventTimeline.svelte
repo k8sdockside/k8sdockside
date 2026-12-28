@@ -182,7 +182,7 @@
         <div class="controls">
             <div class="windows" role="group" aria-label="How far back">
                 {#each WINDOWS as w (w.minutes)}
-                    <button class:on={minutes === w.minutes} onclick={() => (minutes = w.minutes)} aria-pressed={minutes === w.minutes}>
+                    <button class={{ on: minutes === w.minutes }} onclick={() => (minutes = w.minutes)} aria-pressed={minutes === w.minutes}>
                         {w.label}
                     </button>
                 {/each}
@@ -213,19 +213,18 @@
                 {/each}
 
                 {#each lanes as lane, i (lane.reason)}
-                    {@const y = i * LANE_H + LANE_H / 2}
+                    {const y = $derived(i * LANE_H + LANE_H / 2)}
                     <line class="lane" x1={LABEL_W} x2={LABEL_W + plotW} y1={y} y2={y} />
-                    <text class="reason" class:warning={lane.warning} x={LABEL_W - 10} y={y + 4} text-anchor="end">
+                    <text class={['reason', { warning: lane.warning }]} x={LABEL_W - 10} y={y + 4} text-anchor="end">
                         {lane.reason.length > 22 ? lane.reason.slice(0, 21) + '…' : lane.reason}
                         <title>{lane.reason}: {lane.count}</title>
                     </text>
                     {#each lane.events as e (e.namespace + '/' + e.name)}
-                        {@const x1 = x(e.first)}
-                        {@const x2 = x(e.at)}
-                        {@const r = radius(e.count)}
+                        {const x1 = $derived(x(e.first))}
+                        {const x2 = $derived(x(e.at))}
+                        {const r = $derived(radius(e.count))}
                         <g
-                            class="mark"
-                            class:warning={e.type === 'Warning'}
+                            class={['mark', { warning: e.type === 'Warning' }]}
                             role="button"
                             tabindex="0"
                             aria-label="{e.reason}: {e.object}"

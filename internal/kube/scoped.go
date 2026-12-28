@@ -1,6 +1,7 @@
 package kube
 
 import (
+	"crypto/sha256"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -62,6 +63,28 @@ func WriteScopedKubeconfig(kc Context, dir string) (string, error) {
 		return "", err
 	}
 	return filepath.Clean(path), nil
+}
+
+// connectionPrint identifies what a kubeconfig says about reaching one context:
+// that context, its cluster and its user. It changes when any of those do, and
+// not when some other context in the file does or when `kubectl config
+// use-context` moves the current one.
+func connectionPrint(kc Context) (string, error) {
+	rules := &clientcmd.ClientConfigLoadingRules{ExplicitPath: kc.File}
+	full, err := rules.Load()
+	if err != nil {
+		return "", err
+	}
+	scoped, err := scopeTo(full, kc.Name)
+	if err != nil {
+		return "", err
+	}
+	data, err := clientcmd.Write(*scoped)
+	if err != nil {
+		return "", err
+	}
+	// Hashed, so that no second copy of the credentials is kept around.
+	return fmt.Sprintf("%x", sha256.Sum256(data)), nil
 }
 
 // scopeTo is the part of a kubeconfig that one context needs.

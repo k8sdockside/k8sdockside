@@ -134,7 +134,7 @@
 
             <div class="list">
                 {#each shown as ns (ns)}
-                    {@const on = selected.includes(ns)}
+                    {const on = $derived(selected.includes(ns))}
                     <button role="menuitemcheckbox" aria-checked={on} onclick={() => toggle(ns)}>
                         <span class="tick">{#if on}<Icon name="check" size={13} />{/if}</span>
                         <span class="label">{ns}</span>

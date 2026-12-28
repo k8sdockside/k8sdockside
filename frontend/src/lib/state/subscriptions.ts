@@ -35,6 +35,16 @@ Events.On('resource:snapshot', (event) => {
     }
 });
 
+// Who to tell when a context's kubeconfig entry has changed. The backend drops
+// the old connection, watches and all, so each view on it has to start over.
+const reconnects = new Set<{ contextId: string; tell: () => void }>();
+
+Events.On('context:reconnect', (event) => {
+    for (const view of [...reconnects]) {
+        if (view.contextId === event.data) view.tell();
+    }
+});
+
 /** One tab's live view. Closing it stops the watch if no other tab shares it. */
 export interface Subscription {
     /** Narrows the rows to these namespaces; none means every namespace. */
@@ -60,6 +70,12 @@ export function subscribe(
      * loading view uses to tell connecting from reading.
      */
     onOpen?: () => void,
+    /**
+     * Called when the context's kubeconfig entry has changed and this view's
+     * watch went with the old connection. The caller closes it and subscribes
+     * again: what it shows may be another cluster's by now.
+     */
+    onReconnect?: () => void,
 ): Subscription {
     // Helm releases go through their own service. A release is not a kind: the
     // backend watches the Secrets holding them and re-reads on each change,
@@ -80,6 +96,9 @@ export function subscribe(
     // for the subscription to open, so an impatient click is not lost.
     let wanted = namespaces;
     let moved = false;
+
+    const reconnect = { contextId, tell: () => onReconnect?.() };
+    reconnects.add(reconnect);
 
     open
         .then((subscriptionId) => {
@@ -115,6 +134,7 @@ export function subscribe(
         },
         close(): void {
             closed = true;
+            reconnects.delete(reconnect);
             if (id === null) return;
             listeners.delete(id);
             pending.delete(id);

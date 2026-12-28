@@ -104,8 +104,7 @@
             <button
                 id="doc-nav-{s.id}"
                 role="tab"
-                class="rail-item"
-                class:active={active === s.id}
+                class={['rail-item', { active: active === s.id }]}
                 aria-selected={active === s.id}
                 aria-controls="doc-panel-{s.id}"
                 tabindex={active === s.id ? 0 : -1}

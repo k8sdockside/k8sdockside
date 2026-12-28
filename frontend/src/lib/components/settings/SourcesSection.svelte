@@ -158,7 +158,7 @@
                  same act on a smaller thing, and it was the one with nowhere
                  to undo it. -->
             {#each workspace.removedContexts as id (id)}
-                {@const context = splitContextId(id)}
+                {const context = $derived(splitContextId(id))}
                 <li>
                     <Icon name="server" size={13} />
                     <span class="path selectable dim">{context.name}</span>

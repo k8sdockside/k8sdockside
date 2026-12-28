@@ -156,9 +156,9 @@
         {#if doc.containers.length > 1}
             <div class="picker" role="group" aria-label="Containers to open a shell in">
                 {#each doc.containers as container (container.pod + container.container)}
-                    {@const on = doc.pod === container.pod && doc.container === container.container}
+                    {const on = $derived(doc.pod === container.pod && doc.container === container.container)}
                     <button
-                        class:on
+                        class={{ on }}
                         aria-pressed={on}
                         title={manyPods
                             ? `Open a shell in ${container.container} in ${container.pod}`

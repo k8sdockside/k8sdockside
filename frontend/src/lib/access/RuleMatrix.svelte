@@ -51,7 +51,7 @@
             </thead>
             <tbody>
                 {#each rows as row (`${row.url}|${row.group}|${row.resource}`)}
-                    <tr class:wild={row.resource === '*'}>
+                    <tr class={{ wild: row.resource === '*' }}>
                         <td class="res">
                             <span class="name selectable">{row.resource === '*' ? 'everything' : row.resource}</span>
                             {#if !row.url}
@@ -66,7 +66,7 @@
                             {/if}
                         </td>
                         {#each MATRIX_VERBS as verb (verb)}
-                            {@const cell = row.cells[verb] ?? ''}
+                            {const cell = $derived(row.cells[verb] ?? '')}
                             <td
                                 class="cell {cell}"
                                 title={cell === 'yes'
@@ -81,8 +81,12 @@
                         <td class="other">
                             {#each row.other as verb (verb)}
                                 <span
-                                    class="pill"
-                                    class:danger={['escalate', 'bind', 'impersonate', '*'].includes(verb)}
+                                    class={[
+                                        'pill',
+                                        {
+                                            danger: ['escalate', 'bind', 'impersonate', '*'].includes(verb),
+                                        },
+                                    ]}
                                     title={VERB_HELP[verb] ?? verb}>{verb === '*' ? 'all verbs' : verb}</span
                                 >
                             {/each}

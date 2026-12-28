@@ -91,7 +91,7 @@
     <div class="quick">
         <span class="muted">Common questions:</span>
         {#each COMMON_QUESTIONS as q (q.label)}
-            <button class="chip" class:on={q.verb === verb && q.resource === resource} onclick={() => ask(q)}>
+            <button class={['chip', { on: q.verb === verb && q.resource === resource }]} onclick={() => ask(q)}>
                 {q.label}
             </button>
         {/each}

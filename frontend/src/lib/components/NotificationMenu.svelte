@@ -255,8 +255,8 @@
             {#if fleet.alerts.length > 0}
                 <ul class="alerts">
                     {#each fleet.alerts as alert (alert.id)}
-                        {@const isOpen = expanded === alert.id}
-                        <li class="alert {alert.tone}" class:unread={!alert.read} class:expanded={isOpen} data-alert={alert.id}>
+                        {const isOpen = $derived(expanded === alert.id)}
+                        <li class={['alert', alert.tone, { unread: !alert.read, expanded: isOpen }]} data-alert={alert.id}>
                             <div class="alert-head">
                                 <button
                                     class="open"
@@ -342,7 +342,7 @@
             <p class="heading releases">Releases</p>
 
             {#if updates.available && latest}
-                <article class="item" class:unread={updates.unread}>
+                <article class={['item', { unread: updates.unread }]}>
                     <span class="mark" aria-hidden="true"></span>
                     <div class="text">
                         <p class="title">K8s Dockside {latest.version} is available</p>

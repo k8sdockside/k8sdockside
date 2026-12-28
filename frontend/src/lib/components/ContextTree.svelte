@@ -330,8 +330,8 @@
 <!-- One installed plugin's row, and its views when it is unfolded. Drawn in
      the plugins section's own list and again under "not in this cluster". -->
 {#snippet pluginRow(plugin: Plugin)}
-    {@const open = workspace.isPluginExpanded(context.id, plugin.id)}
-    {@const state = presence(plugin.id)}
+    {const open = $derived(workspace.isPluginExpanded(context.id, plugin.id))}
+    {const state = $derived(presence(plugin.id))}
     <button
         class="plugin {state}"
         onclick={() => workspace.togglePlugin(context.id, plugin.id)}
@@ -348,11 +348,10 @@
              it: "is this even in this cluster?" is the question that has to
              have somewhere to be answered, especially when the CRDs are
              missing and every other row below would open onto an error. -->
-        {@const overview = pluginKindFor(plugin.id, PLUGIN_OVERVIEW)}
+        {const overview = $derived(pluginKindFor(plugin.id, PLUGIN_OVERVIEW))}
         <button
-            class="item nested"
+            class={['item nested', { open: isOpen(overview) }]}
             data-kind={overview}
-            class:open={isOpen(overview)}
             onclick={() => workspace.openTab(context.id, overview)}
         >
             <Icon name="dashboard" size={14} />
@@ -360,11 +359,10 @@
         </button>
 
         {#each plugin.views as view (view.id)}
-            {@const kind = pluginKindFor(plugin.id, view.id)}
+            {const kind = $derived(pluginKindFor(plugin.id, view.id))}
             <button
-                class="item nested"
+                class={['item nested', { open: isOpen(kind) }]}
                 data-kind={kind}
-                class:open={isOpen(kind)}
                 onclick={() => workspace.openTab(context.id, kind)}
                 title={view.namespace ? `${view.label} in ${view.namespace}` : view.label}
             >
@@ -375,7 +373,7 @@
     {/if}
 {/snippet}
 
-<div class="context" bind:this={root} class:selected style:--ctx-color={color} style:--ctx-tint={alpha(color, 0.16)}>
+<div class={['context', { selected }]} bind:this={root} style:--ctx-color={color} style:--ctx-tint={alpha(color, 0.16)}>
     <div class="head" bind:this={head}>
         <button
             class="twisty"
@@ -402,7 +400,7 @@
         <!-- Only while the context is open: collapsing the sections of a
              context you cannot see is a control with nothing to act on. -->
         {#if expanded}
-            {@const shutting = workspace.anyGroupOpen(context.id)}
+            {const shutting = $derived(workspace.anyGroupOpen(context.id))}
             <button
                 class="sections"
                 onclick={() => (shutting
@@ -502,9 +500,8 @@
                  straight after opening a context, and a section holding one row
                  is a heading you have to open to reach a single thing. -->
             <button
-                class="item"
+                class={['item', { open: isOpen(DASHBOARD_ITEM.kind) }]}
                 data-kind={DASHBOARD_ITEM.kind}
-                class:open={isOpen(DASHBOARD_ITEM.kind)}
                 onclick={() => workspace.openTab(context.id, DASHBOARD_ITEM.kind)}
             >
                 <Icon name={DASHBOARD_ITEM.icon} size={15} />
@@ -512,13 +509,11 @@
             </button>
 
             {#each NAV_GROUPS as group (group.label)}
-                {@const folded = workspace.isGroupCollapsed(context.id, group.label)}
-                {@const local = workspace.groupDiffersFromGlobal(context.id, group.label)}
+                {const folded = $derived(workspace.isGroupCollapsed(context.id, group.label))}
+                {const local = $derived(workspace.groupDiffersFromGlobal(context.id, group.label))}
                 <div class="group-row">
                 <button
-                    class="group"
-                    class:folded
-                    class:local
+                    class={['group', { folded, local }]}
                     onclick={(event) => workspace.toggleGroup(context.id, group.label, {
                         allContexts: event.altKey,
                     })}
@@ -544,13 +539,12 @@
                      Nested inside the heading it would fold the section on its
                      way through, so it sits beside it and stops the click. -->
                 {#if !folded && (group.label === DEFINITIONS_GROUP || group.label === PLUGINS_GROUP)}
-                    {@const reading = workspace.isReadingKinds(context.id)}
-                    {@const again = group.label === PLUGINS_GROUP
+                    {const reading = $derived(workspace.isReadingKinds(context.id))}
+                    {const again = $derived(group.label === PLUGINS_GROUP
                         ? 'Check again which plugins this cluster has'
-                        : "Read this cluster's definitions again"}
+                        : "Read this cluster's definitions again")}
                     <button
-                        class="reload"
-                        class:spinning={reading}
+                        class={['reload', { spinning: reading }]}
                         disabled={reading}
                         onclick={(event) => {
                             event.stopPropagation();
@@ -567,9 +561,8 @@
                 {#if !folded}
                     {#each itemsOf(group) as item (item.kind)}
                         <button
-                            class="item"
+                            class={['item', { open: isOpen(item.kind) }]}
                             data-kind={item.kind}
-                            class:open={isOpen(item.kind)}
                             onclick={() => workspace.openTab(context.id, item.kind)}
                         >
                             <Icon name={item.icon} size={15} />
@@ -624,7 +617,7 @@
                          this cluster does not have are folded away under a
                          row of their own, so the list is what is here. -->
                     {#if group.label === PLUGINS_GROUP}
-                        {@const suggested = workspace.pluginSuggestionsFor(context.id)}
+                        {const suggested = $derived(workspace.pluginSuggestionsFor(context.id))}
                         {#if workspace.enabledPlugins.length === 0 && suggested.length === 0}
                             <p class="note">No plugins installed</p>
                         {:else}
@@ -693,7 +686,7 @@
                     <!-- The definitions section continues into the cluster: the
                          API groups it serves, each holding its own kinds. -->
                     {#if group.label === DEFINITIONS_GROUP}
-                        {@const loaded = workspace.customKindsFor(context.id)}
+                        {const loaded = $derived(workspace.customKindsFor(context.id))}
                         {#if loaded.status === 'loading'}
                             <p class="note">Looking for definitions…</p>
                         {:else if loaded.status === 'error'}
@@ -710,7 +703,7 @@
                             <p class="note">No custom resources installed</p>
                         {:else}
                             {#each loaded.groups as api (api.group)}
-                                {@const open = workspace.isApiGroupExpanded(context.id, api.group)}
+                                {const open = $derived(workspace.isApiGroupExpanded(context.id, api.group))}
                                 <button
                                     class="api"
                                     onclick={() => workspace.toggleApiGroup(context.id, api.group)}
@@ -725,9 +718,8 @@
                                 {#if open}
                                     {#each api.kinds as custom (custom.kind)}
                                         <button
-                                            class="item nested"
+                                            class={['item nested', { open: isOpen(custom.kind) }]}
                                             data-kind={custom.kind}
-                                            class:open={isOpen(custom.kind)}
                                             onclick={() => workspace.openTab(context.id, custom.kind)}
                                         >
                                             <Icon name="puzzle" size={14} />

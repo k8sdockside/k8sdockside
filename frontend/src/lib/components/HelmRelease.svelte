@@ -249,7 +249,7 @@
             <table>
                 <tbody>
                     {#each revisions as revision (revision.revision)}
-                        <tr class:current={revision.current}>
+                        <tr class={{ current: revision.current }}>
                             <td class="rev">{revision.revision}</td>
                             <td class={toneOf(revision.status)}>{revision.status}</td>
                             <td class="ns">{revision.chart}</td>

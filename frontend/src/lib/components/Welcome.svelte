@@ -123,7 +123,7 @@
         {#if workspace.contexts.length > 0}
             <div class="summary">
                 <span class="stat"><Icon name="server" size={13} /><b>{workspace.contexts.length}</b> {workspace.contexts.length === 1 ? 'cluster' : 'clusters'}</span>
-                <span class="stat" class:live={connected > 0}><span class="pip"></span><b>{connected}</b> connected</span>
+                <span class={['stat', { live: connected > 0 }]}><span class="pip"></span><b>{connected}</b> connected</span>
                 {#if tunnels > 0}
                     <span class="stat"><Icon name="forward" size={13} /><b>{tunnels}</b> {tunnels === 1 ? 'forward' : 'forwards'} open</span>
                 {/if}
@@ -139,8 +139,8 @@
 
             <section class="clusters" aria-label="Clusters">
                 {#each shown as context (context.id)}
-                    {@const state = status(context.id)}
-                    {@const products = productsIn(context.id)}
+                    {const state = $derived(status(context.id))}
+                    {const products = $derived(productsIn(context.id))}
                     <article class="card" style:--ctx={workspace.colorOf(context.id)}>
                         <button
                             class="card-main"

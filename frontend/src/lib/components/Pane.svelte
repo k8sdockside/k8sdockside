@@ -312,13 +312,7 @@
 
 {#if present}
     <section
-        class="pane {pane}"
-        class:open
-        class:receiving
-        class:bare
-        class:compact
-        class:hidden
-        class:sized={pane !== 'main'}
+        class={['pane', pane, { open, receiving, bare, compact, hidden, sized: pane !== 'main' }]}
         bind:this={paneEl}
         style:--size="{contents.size}px"
     >
@@ -328,8 +322,7 @@
             <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
             <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
             <div
-                class="handle"
-                class:active={resizing}
+                class={['handle', { active: resizing }]}
                 role="separator"
                 aria-label="Resize the {STRIPS[pane].label.toLowerCase()}"
                 aria-orientation={horizontal ? 'vertical' : 'horizontal'}
@@ -400,7 +393,7 @@
                         {:else if active.kind === ACCESS_OVERVIEW}
                             <AccessOverview contextId={active.contextId} />
                         {:else if isPluginOverview(active.kind) && workspace.pluginFor(active.kind)?.overview}
-                            {@const owner = workspace.pluginFor(active.kind)!}
+                            {const owner = $derived(workspace.pluginFor(active.kind)!)}
                             <!-- A plugin that draws its own landing page, with the
                                  app's own line under it saying who it is from --
                                  outside the frame, so the page cannot draw over it. -->
@@ -450,7 +443,7 @@
 {/snippet}
 
 {#snippet tabMenu(tab: StripTab, dismiss: () => void)}
-    {@const contextId = contents.tabs.find((t) => t.id === tab.id)?.contextId ?? ''}
+    {const contextId = $derived(contents.tabs.find((t) => t.id === tab.id)?.contextId ?? '')}
     <!-- A pinned tab has no close button, so it gets no Close item either.
          "Close Others" and "Close All" stay: they are about the rest, and the
          store spares the pinned one whatever the predicate says. -->
@@ -482,7 +475,7 @@
     {/each}
 
     {#if severalClusters}
-        {@const cluster = contextName(contextId)}
+        {const cluster = $derived(contextName(contextId))}
         <hr />
         <button
             role="menuitem"

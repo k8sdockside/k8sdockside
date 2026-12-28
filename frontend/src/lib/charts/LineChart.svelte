@@ -147,7 +147,7 @@
     }
 </script>
 
-<div class="chart" class:stale>
+<div class={['chart', { stale }]}>
     {#if drawn.length === 0}
         <p class="empty">No data in this window</p>
     {:else}
@@ -188,7 +188,7 @@
                  number reachable without hovering, which is what the lighter
                  series colours need to be legible on the lighter themes. -->
             {#if drawn.length === 1}
-                {@const end = endOf(drawn[0])}
+                {const end = $derived(endOf(drawn[0]))}
                 {#if end}
                     <circle class="cap" cx={end.x} cy={end.y} r="3.5" fill={colorOf(0)} />
                 {/if}
@@ -197,7 +197,7 @@
             {#if hovered !== null}
                 <line class="crosshair" x1={x(hovered)} x2={x(hovered)} y1={PAD.top} y2={PAD.top + innerH} />
                 {#each drawn as s, i (s.name + i)}
-                    {@const at = s.points.find((p) => p.t === hovered)}
+                    {const at = $derived(s.points.find((p) => p.t === hovered))}
                     {#if at}
                         <circle class="cap" cx={x(at.t)} cy={y(at.v)} r="3.5" fill={colorOf(i)} />
                     {/if}
@@ -237,7 +237,7 @@
                  worth the room. -->
             <div class="legend">
                 {#each drawn as s, i (s.name + i)}
-                    {@const end = endOf(s)}
+                    {const end = $derived(endOf(s))}
                     <span class="row">
                         {#if drawn.length > 1}
                             <span class="key" style:background={colorOf(i)}></span>

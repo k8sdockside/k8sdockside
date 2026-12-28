@@ -197,9 +197,7 @@
                 <ul class="requirements">
                     {#each summary.requirements as req (req.kind + (req.selector ?? ''))}
                         <li
-                            class:met={req.served}
-                            class:unknown={req.error !== ''}
-                            class:optional={req.optional}
+                            class={{ met: req.served, unknown: req.error !== '', optional: req.optional }}
                         >
                             {#if req.error !== ''}
                                 <Icon name="alert" size={13} />
@@ -225,8 +223,8 @@
                 <h2>What it is managing</h2>
                 <div class="cards">
                     {#each summary.cards as card (card.label + card.kind)}
-                        {@const target = viewFor(card)}
-                        <article class="card" class:empty={card.error !== ''}>
+                        {const target = $derived(viewFor(card))}
+                        <article class={['card', { empty: card.error !== '' }]}>
                             <header>
                                 <!-- The card counts what one of the views lists,
                                      so its title opens that view. -->
@@ -272,7 +270,7 @@
                                     {#each card.buckets as bucket (bucket.value)}
                                         <li>
                                             <span class="dot {bucket.tone || 'plain'}"></span>
-                                            <span class="value" class:absent={bucket.value === ''}>
+                                            <span class={['value', { absent: bucket.value === '' }]}>
                                                 {bucketLabel(bucket.value)}
                                             </span>
                                             <span class="count">{bucket.count}</span>

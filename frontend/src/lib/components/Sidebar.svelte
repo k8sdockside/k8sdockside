@@ -92,7 +92,7 @@
              anything open it collapses, which covers both jobs without a fifth
              control crowding the header at narrow sidebar widths. -->
         {#if total > 0}
-            {@const collapsing = workspace.anyExpanded}
+            {const collapsing = $derived(workspace.anyExpanded)}
             <button
                 class="action"
                 onclick={() => (collapsing ? workspace.collapseAll() : workspace.expandAll())}
@@ -115,8 +115,7 @@
         {/if}
 
         <button
-            class="action"
-            class:spinning={workspace.syncing}
+            class={['action', { spinning: workspace.syncing }]}
             onclick={() => workspace.sync()}
             disabled={workspace.syncing}
             title="Rescan ~/.kube, $KUBECONFIG, your added files and watched folders, and recheck the clusters already looked at"
@@ -318,7 +317,7 @@
                     </div>
                 {/each}
                 {#each workspace.removedContexts as id (id)}
-                    {@const context = splitContextId(id)}
+                    {const context = $derived(splitContextId(id))}
                     <div class="source-row">
                         <Icon name="server" size={12} />
                         <span class="path" title="{context.name} in {context.file}">{context.name}</span>

@@ -240,7 +240,7 @@
 
 <svelte:window onkeydown={onZoomKey} />
 
-<div class="shell" class:compact={viewport.compact} data-focus={viewport.compact ? viewport.focus : undefined}>
+<div class={['shell', { compact: viewport.compact }]} data-focus={viewport.compact ? viewport.focus : undefined}>
     <TopBar />
 
     <div class="body">
@@ -272,7 +272,7 @@
     {#if viewport.compact}
         {#if notices.current}
             <footer class="statusbar">
-                <span class="notice" class:error={notices.current.tone === 'error'}>
+                <span class={['notice', { error: notices.current.tone === 'error' }]}>
                     {#if notices.current.tone === 'error'}<Icon name="alert" size={12} />{/if}
                     {notices.current.text}
                 </span>
@@ -286,7 +286,7 @@
     {:else}
     <footer class="statusbar">
         {#if notices.current}
-            <span class="notice" class:error={notices.current.tone === 'error'}>
+            <span class={['notice', { error: notices.current.tone === 'error' }]}>
                 {#if notices.current.tone === 'error'}<Icon name="alert" size={12} />{/if}
                 {notices.current.text}
             </span>

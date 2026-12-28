@@ -308,6 +308,30 @@ test('choosing namespaces moves the filter on the open subscription', async () =
     await expect.element(page.getByRole('button', { name: /^Namespaces/ })).toMatchTextContent('default, kube-system');
 });
 
+// The kubeconfig was edited and the context may point at another cluster now,
+// so neither the old rows nor the old failure may stay on screen.
+test('a changed kubeconfig starts the table over', async () => {
+    const { subscribe } = await import('../state/subscriptions');
+    const closed = vi.fn();
+    let reconnect: () => void = () => {};
+    vi.mocked(subscribe).mockImplementationOnce((_c, _k, _n, onTable, _onError, _onOpen, onReconnect) => {
+        pushed.send = onTable as (t: unknown) => void;
+        reconnect = onReconnect ?? reconnect;
+        return { setNamespaces: vi.fn(), close: closed };
+    });
+
+    render(ResourceTable, { contextId: PROD, kind: 'deployments' });
+    pushed.send(agesTable());
+    await expect.poll(() => names()).toEqual(['old', 'new']);
+
+    reconnect();
+    await expect.poll(() => closed.mock.calls.length).toBe(1);
+    await expect.poll(() => names()).not.toContain('old');
+
+    pushed.send({ ...agesTable(), rows: agesTable().rows.slice(1) });
+    await expect.poll(() => names()).toEqual(['new']);
+});
+
 /** Two deployments, the older one first, as the backend orders them. */
 function agesTable() {
     const aged = (name: string, age: string, seconds: string) => ({

@@ -188,11 +188,10 @@
 </SettingsSection>
 
 {#snippet swatch(theme: import('../../theme/apply').Theme)}
-    {@const current = theme.id === workspace.theme}
+    {const current = $derived(theme.id === workspace.theme)}
     <div class="cell">
         <button
-            class="card"
-            class:current
+            class={['card', { current }]}
             aria-pressed={current}
             onclick={() => workspace.setTheme(theme.id)}
             title={theme.origin === 'builtin' ? theme.name : theme.origin}

@@ -708,13 +708,13 @@
 />
 
 {#if available.length > 0 || offeredHere.length > 0}
-    <div class="bar" class:stacked={asked?.id === 'drain' || asked?.form === 'number' || asked?.form === 'debug'}>
+    <div class={['bar', { stacked: asked?.id === 'drain' || asked?.form === 'number' || asked?.form === 'debug' }]}>
         {#if askingPlugin}
-            {@const a = askingPlugin}
+            {const a = $derived(askingPlugin)}
             <p class="question">{a.confirm}</p>
             <div class="answers">
                 <button bind:this={cancelEl} class="plain" onclick={() => (askingPlugin = null)}>Cancel</button>
-                <button class="go" class:danger={a.tone === 'danger'} disabled={busy} onclick={() => runPlugin(a)}>
+                <button class={['go', { danger: a.tone === 'danger' }]} disabled={busy} onclick={() => runPlugin(a)}>
                     {a.label}
                 </button>
             </div>
@@ -769,8 +769,7 @@
             <div class="answers">
                 <button bind:this={cancelEl} class="plain" onclick={() => (asking = null)}>Cancel</button>
                 <button
-                    class="go"
-                    class:danger={asked.tone === 'danger' || (asked.id === 'drain' && drainRisky)}
+                    class={['go', { danger: asked.tone === 'danger' || (asked.id === 'drain' && drainRisky) }]}
                     disabled={busy}
                     onclick={() => perform(asked.id)}
                 >
@@ -899,10 +898,14 @@
             <div class="scale-head">
                 <span class="scale-title">Scale {subject}</span>
                 <span
-                    class="scale-change"
-                    class:up={scaleChange > 0}
-                    class:down={scaleChange < 0}
-                    class:stops={wanted === 0 && facts.replicas > 0}
+                    class={[
+                        'scale-change',
+                        {
+                            up: scaleChange > 0,
+                            down: scaleChange < 0,
+                            stops: wanted === 0 && facts.replicas > 0,
+                        },
+                    ]}
                     aria-live="polite"
                 >
                     {#if wanted === null}
@@ -973,7 +976,7 @@
             {/if}
             {#each offeredHere as action (action.pluginId + '/' + action.id)}
                 <button
-                    class:danger={action.tone === 'danger'}
+                    class={{ danger: action.tone === 'danger' }}
                     disabled={busy}
                     title="{action.label} — from the {action.pluginName} plugin"
                     onclick={() => choosePlugin(action)}
@@ -992,7 +995,7 @@
         <!-- A drain outlives the click that started it, so it reports under the
              bar rather than in a notice that would have gone by the time the
              first pod is evicted. -->
-        <div class="drain" class:failed={drain.error !== ''}>
+        <div class={['drain', { failed: drain.error !== '' }]}>
             <div class="line">
                 {#if drain.error}
                     <span class="what">Drain failed: {drain.error}</span>
@@ -1034,8 +1037,7 @@
 
 {#snippet builtinButton(action: Action)}
     <button
-        class:danger={action.tone === 'danger'}
-        class:last={action.tone === 'danger'}
+        class={{ danger: action.tone === 'danger', last: action.tone === 'danger' }}
         disabled={busy || (action.needsHelm === true && helmMissing) || (action.id === 'evict' && facts.noEvict !== '')}
         title={action.needsHelm === true && helmMissing
             ? helm.tool.reason

@@ -62,11 +62,11 @@
     <!-- Two steps, so the reader can see which one it is stuck on. -->
     {#if steps}
     <ol class="steps" aria-label="Progress">
-        <li class:done={phase === 'reading'} class:now={phase === 'connecting'}>
+        <li class={{ done: phase === 'reading', now: phase === 'connecting' }}>
             {#if phase === 'reading'}<Icon name="check" size={11} />{:else}<span class="dot"></span>{/if}
             Connect
         </li>
-        <li class:now={phase === 'reading'}>
+        <li class={{ now: phase === 'reading' }}>
             <span class="dot"></span>
             Read {what}
         </li>

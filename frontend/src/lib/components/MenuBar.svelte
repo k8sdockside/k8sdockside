@@ -338,7 +338,7 @@
             </button>
 
             {#if openLabel === ALL}
-                <div class="menu" role="menu" aria-label="Menu" use:keepInside>
+                <div class="menu" role="menu" aria-label="Menu" {@attach keepInside}>
                     {#each menus as menu, m (menu.label)}
                         {#if m > 0}<hr />{/if}
                         <div class="heading" role="presentation">{menu.label}</div>
@@ -368,7 +368,7 @@
             </button>
 
             {#if openLabel === menu.label}
-                <div class="menu" role="menu" aria-label={menu.label} use:keepInside>
+                <div class="menu" role="menu" aria-label={menu.label} {@attach keepInside}>
                     {#each tidy(menu.entries) as entry, i (i)}
                         {@render item(menu.label, entry)}
                     {/each}

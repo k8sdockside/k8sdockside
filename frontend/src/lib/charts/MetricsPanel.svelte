@@ -143,7 +143,7 @@
 </script>
 
 {#if show}
-    <section class="metrics" class:compact class:folded>
+    <section class={['metrics', { compact, folded }]}>
         <header>
             <h2>
                 {#if ontoggle}
@@ -158,7 +158,7 @@
             <div class="ranges" role="group" aria-label="Time range">
                 {#each RANGES as preset (preset.minutes)}
                     <button
-                        class:current={range === preset.minutes}
+                        class={{ current: range === preset.minutes }}
                         aria-pressed={range === preset.minutes}
                         onclick={() => workspace.setMetricsRange(preset.minutes)}
                     >

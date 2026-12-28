@@ -20,8 +20,7 @@
 </script>
 
 <button
-    class="fold"
-    class:folded
+    class={['fold', { folded }]}
     aria-expanded={!folded}
     title={folded ? `Show ${what}, for every object` : `Fold ${what} away, for every object`}
     onclick={ontoggle}

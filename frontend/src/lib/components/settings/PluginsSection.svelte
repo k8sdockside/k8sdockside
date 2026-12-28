@@ -449,13 +449,12 @@
     </div>
 
     <div class="chips">
-        <button class="chip" class:on={query.category === ''} onclick={() => (query.category = '')}>
+        <button class={['chip', { on: query.category === '' }]} onclick={() => (query.category = '')}>
             All <span class="n">{everything.length}</span>
         </button>
         {#each counts as entry (entry.category.id)}
             <button
-                class="chip"
-                class:on={query.category === entry.category.id}
+                class={['chip', { on: query.category === entry.category.id }]}
                 title={entry.category.note}
                 onclick={() => pickCategory(entry.category.id)}
             >
@@ -778,7 +777,7 @@
 </SettingsSection>
 
 {#snippet card(plugin: import('../../plugins/types').Plugin)}
-    <article class="plugin" class:off={plugin.disabled} class:picked={selected.has(pluginKey(plugin.id))}>
+    <article class={['plugin', { off: plugin.disabled, picked: selected.has(pluginKey(plugin.id)) }]}>
         <header>
             {#if session.admin}
                 {@render pick(pluginKey(plugin.id), plugin.name)}
@@ -919,11 +918,11 @@
             </div>
         {/if}
         {#if reviewing?.id === plugin.id}
-            {@const review = reviewing}
+            {const review = $derived(reviewing)}
             <!-- What the update brings, read before it is taken. The manifest
                  is where everything the plugin may reach is declared, so a
                  change to it is shown in full. -->
-            <div class="update-ask" class:widens={review.manifest !== ''} role="alertdialog" aria-label="Update {plugin.name}?">
+            <div class={['update-ask', { widens: review.manifest !== '' }]} role="alertdialog" aria-label="Update {plugin.name}?">
                 <p class="question">
                     {review.commits.length + review.more} new commit{review.commits.length + review.more === 1 ? '' : 's'}
                     · <span class="path selectable">{review.from.slice(0, 12)} → {review.to.slice(0, 12)}</span>
@@ -951,7 +950,7 @@
             </div>
         {/if}
         {#if asking?.id === plugin.id}
-            {@const others = asking.plugins.filter((other) => other !== plugin.id)}
+            {const others = $derived(asking.plugins.filter((other) => other !== plugin.id))}
             <!-- Asked here, in the page: the macOS webview answers
                  window.confirm with a silent "no" and shows nothing. -->
             <div class="uninstall-ask" role="alertdialog" aria-label="Uninstall {plugin.name}?">
@@ -989,10 +988,9 @@
 
 {#snippet categoryTag(id: string | undefined)}
     <!-- Also the filter: the quickest way to "more like this one". -->
-    {@const category = categoryOf(id)}
+    {const category = $derived(categoryOf(id))}
     <button
-        class="tag"
-        class:on={query.category === category.id}
+        class={['tag', { on: query.category === category.id }]}
         title="{category.note} — show only these"
         onclick={() => pickCategory(category.id)}
     >
@@ -1004,7 +1002,7 @@
 {#snippet links(list: PluginLink[], docs = '')}
     <!-- What the plugin is about, one click each; the docs link is shown only
          when the links do not already carry it. -->
-    {@const all = docs && !list.some((l) => l.url === docs) ? [...list, { label: 'Docs', url: docs }] : list}
+    {const all = $derived(docs && !list.some((l) => l.url === docs) ? [...list, { label: 'Docs', url: docs }] : list)}
     {#if all.length > 0}
         <p class="links">
             {#each all as link (link.url)}
@@ -1027,7 +1025,7 @@
   with a silent no, and the card is where the reader already is.
 -->
 {#snippet installFailure(id: string)}
-    {@const failure = workspace.pluginInstallFailure}
+    {const failure = $derived(workspace.pluginInstallFailure)}
     {#if failure && failure.id === id}
         <div class="failure" role="alert">
             <Icon name="alert" size={13} />
@@ -1049,10 +1047,10 @@
 {/snippet}
 
 {#snippet knownCard(offer: KnownPlugin)}
-    {@const running = workspace.clustersRunning(offer)}
-    {@const watchedCopy = watched.find((p) => p.id === offer.id)}
-    {@const failed = workspace.pluginInstallFailure?.id === offer.id}
-    <article class="plugin known" class:failed class:picked={selected.has(knownKey(offer.id))}>
+    {const running = $derived(workspace.clustersRunning(offer))}
+    {const watchedCopy = $derived(watched.find((p) => p.id === offer.id))}
+    {const failed = $derived(workspace.pluginInstallFailure?.id === offer.id)}
+    <article class={['plugin known', { failed, picked: selected.has(knownKey(offer.id)) }]}>
         <header>
             {#if session.admin}
                 {@render pick(knownKey(offer.id), offer.name)}

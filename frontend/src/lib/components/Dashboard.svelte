@@ -427,7 +427,7 @@
                      admin certificate that expires takes every tab with it,
                      and nothing else warns. The rest are in the tooltip. -->
                 {#if soonest && credentials}
-                    {@const tone = credentialTone(soonest.daysLeft, soonest.notAfter)}
+                    {const tone = $derived(credentialTone(soonest.daysLeft, soonest.notAfter))}
                     <div class="cred {tone ?? ''}" title={credentialsTitle(credentials.items)}>
                         <dt>{soonest.kind}</dt>
                         <dd>
@@ -480,7 +480,7 @@
              points at them. Evicted pods in particular linger until someone
              deletes them, so a pile of them is news the counter hides. -->
         {#if podTone}
-            {@const pods = overview.pods}
+            {const pods = $derived(overview.pods)}
             <section class="attention {podTone}" aria-label="Pods needing attention">
                 <div class="att-head">
                     <h2>

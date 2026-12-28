@@ -128,23 +128,29 @@
     >
         <svg width={total} height={height} aria-hidden="true">
             {#each graph.edges as edge (`${edge.from}>${edge.to}`)}
-                {@const on = lit !== null && lit.has(edge.from) && lit.has(edge.to)}
-                <path d={path(edge.from, edge.to)} class:on class:off={lit !== null && !on} />
+                {const on = $derived(lit !== null && lit.has(edge.from) && lit.has(edge.to))}
+                <path d={path(edge.from, edge.to)} class={{ on, off: lit !== null && !on }} />
             {/each}
         </svg>
 
         {#each columns as [column, nodes] (column)}
             {#each nodes as node (node.id)}
-                {@const at = positions.get(node.id)}
+                {const at = $derived(positions.get(node.id))}
                 {#if at}
                     <button
-                        class="node {node.column} risk-{node.risk}"
-                        class:selected={selected === node.id}
-                        class:dim={lit !== null && !lit.has(node.id)}
-                        class:me={node.me}
-                        class:missing={node.missing}
-                        class:match={node.match}
-                        class:system={node.system}
+                        class={[
+                            'node',
+                            node.column,
+                            `risk-${node.risk ?? ''}`,
+                            {
+                                selected: selected === node.id,
+                                dim: lit !== null && !lit.has(node.id),
+                                me: node.me,
+                                missing: node.missing,
+                                match: node.match,
+                                system: node.system,
+                            },
+                        ]}
                         style:left="{at.x}px"
                         style:top="{at.y}px"
                         style:width="{colW}px"

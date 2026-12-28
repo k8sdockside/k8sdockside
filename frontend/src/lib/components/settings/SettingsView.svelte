@@ -92,8 +92,7 @@
             <button
                 id="settings-nav-{section.id}"
                 role="tab"
-                class="rail-item"
-                class:active={active === section.id}
+                class={['rail-item', { active: active === section.id }]}
                 aria-selected={active === section.id}
                 aria-controls="settings-panel-{section.id}"
                 tabindex={active === section.id ? 0 : -1}

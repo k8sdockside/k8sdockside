@@ -108,13 +108,13 @@
     </button>
 
     {#if resolved.type === 'subject'}
-        {@const s = resolved.subject}
-        {@const grants = grantsFor(access, idx, s)}
-        {@const implied = impliedGroups(s, access.me)}
-        {@const missing =
-            s.kind === 'ServiceAccount' &&
+        {const s = $derived(resolved.subject)}
+        {const grants = $derived(grantsFor(access, idx, s))}
+        {const implied = $derived(impliedGroups(s, access.me))}
+        {const missing =
+            $derived(s.kind === 'ServiceAccount' &&
             access.serviceAccounts.length > 0 &&
-            !idx.accounts.has(`${s.namespace}/${s.name}`)}
+            !idx.accounts.has(`${s.namespace}/${s.name}`))}
         <p class="kind">
             <Icon name={s.kind === 'Group' ? 'users' : s.kind === 'User' ? 'user' : 'grant'} size={13} />
             {s.kind}{s.namespace ? ` in ${s.namespace}` : ''}
@@ -147,7 +147,7 @@
         {:else}
             <ul class="routes">
                 {#each grants as g (bindingKey(g.binding))}
-                    {@const risk = g.role ? assessRules(g.role.rules).level : 'none'}
+                    {const risk = $derived(g.role ? assessRules(g.role.rules).level : 'none')}
                     <li>
                         <span class="dot risk-{risk}" title={riskText(risk)}></span>
                         <button class="link" onclick={() => onselect('r:' + roleKeyOf(g.binding))}>
@@ -180,11 +180,11 @@
             </div>
         {/if}
     {:else if resolved.type === 'binding'}
-        {@const b = resolved.binding}
+        {const b = $derived(resolved.binding)}
         {#if !b}
             <p class="muted">This binding is no longer there.</p>
         {:else}
-            {@const role = roleOf(b)}
+            {const role = $derived(roleOf(b))}
             <p class="kind"><Icon name="link" size={13} /> {b.kind}{b.namespace ? ` in ${b.namespace}` : ''}</p>
             <h3 class="selectable">{b.name}</h3>
             <p class="explain">
@@ -234,8 +234,8 @@
             </div>
         {/if}
     {:else}
-        {@const role = resolved.role}
-        {@const parts = resolved.parts}
+        {const role = $derived(resolved.role)}
+        {const parts = $derived(resolved.parts)}
         <p class="kind"><Icon name="policy" size={13} /> {parts.kind}{parts.namespace ? ` in ${parts.namespace}` : ''}</p>
         <h3 class="selectable">{parts.name}</h3>
         {#if !role}
@@ -244,8 +244,8 @@
                 names it.
             </p>
         {:else}
-            {@const risk = assessRules(role.rules)}
-            {@const holders = idx.bindingsByRole.get(roleKey(role)) ?? []}
+            {const risk = $derived(assessRules(role.rules))}
+            {const holders = $derived(idx.bindingsByRole.get(roleKey(role)) ?? [])}
             {#if explainRole(role)}<p class="explain">{explainRole(role)}</p>{/if}
             <p class="risk risk-{risk.level}">
                 <span class="dot risk-{risk.level}"></span>

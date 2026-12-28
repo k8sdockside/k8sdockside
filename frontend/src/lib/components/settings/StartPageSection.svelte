@@ -144,8 +144,7 @@
         </div>
         <div class="gallery" role="radiogroup" aria-label="Start page picture">
             <button
-                class="tile turns"
-                class:current={!settings.pinned}
+                class={['tile turns', { current: !settings.pinned }]}
                 role="radio"
                 aria-checked={!settings.pinned}
                 onclick={() => workspace.setBackground({ pinned: '' })}
@@ -156,11 +155,9 @@
                 <span class="caption">Take turns</span>
             </button>
             {#each pictures as picture (picture.id)}
-                {@const kept = settings.pinned === picture.id}
+                {const kept = $derived(settings.pinned === picture.id)}
                 <button
-                    class="tile"
-                    class:current={kept}
-                    class:showing={!settings.pinned && onScreen?.id === picture.id}
+                    class={['tile', { current: kept, showing: !settings.pinned && onScreen?.id === picture.id }]}
                     role="radio"
                     aria-checked={kept}
                     title={picture.kind === 'scene' ? picture.blurb : picture.name}

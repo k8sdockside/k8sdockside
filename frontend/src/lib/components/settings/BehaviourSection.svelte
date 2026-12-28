@@ -78,7 +78,7 @@
 
     <ul class="groups">
         {#each NAV_GROUPS as group (group.label)}
-            {@const folded = workspace.collapsedGroups.includes(group.label)}
+            {const folded = $derived(workspace.collapsedGroups.includes(group.label))}
             <li>
                 <span class="group-label">{group.label}</span>
                 <span class="state">{folded ? 'Folded' : 'Open'}</span>

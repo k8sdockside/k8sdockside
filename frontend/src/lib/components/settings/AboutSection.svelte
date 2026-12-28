@@ -144,7 +144,7 @@
 
     {#if !session.server}
     <h3 class="heading">Updates</h3>
-    <p class="note" class:news={updates.available}>{standing}</p>
+    <p class={['note', { news: updates.available }]}>{standing}</p>
     {#if updates.status.error}
         <p class="note problem">Could not check for updates: {updates.status.error}</p>
     {:else if updates.status.checkedAt}

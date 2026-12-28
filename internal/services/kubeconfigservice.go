@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -35,6 +36,9 @@ type KubeconfigService struct {
 	// and where a kubeconfig from anywhere but trusted must carry its
 	// credentials inline.
 	server bool
+	// scanned is told what every scan found, so that connections built from
+	// an older version of a kubeconfig can be let go of.
+	scanned func([]kube.Context)
 
 	mu    sync.RWMutex
 	files []kube.File
@@ -63,6 +67,10 @@ func (s *KubeconfigService) Sync() []kube.File {
 	s.mu.Lock()
 	s.files, s.index = files, index
 	s.mu.Unlock()
+
+	if s.scanned != nil {
+		s.scanned(slices.Collect(maps.Values(index)))
+	}
 	return files
 }
 

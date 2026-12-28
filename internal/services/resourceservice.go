@@ -15,11 +15,17 @@ import (
 // whole current contents of one subscription; the payload names which.
 const SnapshotEvent = "resource:snapshot"
 
+// ReconnectEvent says a context's kubeconfig entry has changed and its old
+// connection is gone, taking its subscriptions with it: every tab on that
+// context has to subscribe again. The payload is the context's ID.
+const ReconnectEvent = "context:reconnect"
+
 // Registering the event gives the binding generator the payload's type, so the
 // frontend receives a typed Snapshot rather than an any. The generator only
 // discovers direct calls with constant arguments from an init function.
 func init() {
 	application.RegisterEvent[kube.Snapshot](SnapshotEvent)
+	application.RegisterEvent[string](ReconnectEvent)
 }
 
 // ResourceService serves the cluster data behind each tab, live.
@@ -49,7 +55,21 @@ type ResourceService struct {
 func NewResourceService(configs *KubeconfigService) *ResourceService {
 	s := &ResourceService{configs: configs}
 	s.watcher = kube.NewWatcher(s.push)
+	configs.scanned = s.reconnectChanged
 	return s
+}
+
+// reconnectChanged drops the connections a scan found to be out of date, and
+// tells the window to open its tabs on those contexts again.
+func (s *ResourceService) reconnectChanged(contexts []kube.Context) {
+	changed := s.watcher.DropChanged(contexts)
+	app := application.Get()
+	if app == nil {
+		return
+	}
+	for _, id := range changed {
+		app.Event.Emit(ReconnectEvent, id)
+	}
 }
 
 // usePlugins gives the service the plugin catalogue it resolves plugin views

@@ -169,7 +169,7 @@
     }
 </script>
 
-<p class="question" class:warn={replace && mode === 'copy'}>{question}</p>
+<p class={['question', { warn: replace && mode === 'copy' }]}>{question}</p>
 
 {#if nonRoot && profileNeedsRoot && mode !== 'node'}
     <p class="hint">
@@ -375,8 +375,7 @@
 <div class="answers">
     <button bind:this={cancelEl} class="plain" onclick={onclose}>Cancel</button>
     <button
-        class="go"
-        class:danger={profile === 'sysadmin' || (mode === 'copy' && replace)}
+        class={['go', { danger: profile === 'sysadmin' || (mode === 'copy' && replace) }]}
         disabled={!canStart}
         onclick={start}
     >

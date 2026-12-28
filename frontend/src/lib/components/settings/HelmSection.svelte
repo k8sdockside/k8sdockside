@@ -104,7 +104,7 @@
     <!-- What was actually found, which is the whole point of the field above:
          a path that is right and a path that is wrong look identical until
          something says so. -->
-    <p class="found" class:missing={!tool.found}>
+    <p class={['found', { missing: !tool.found }]}>
         {#if checking}
             <Icon name="refresh" size={13} />
             <span>Looking for helm…</span>

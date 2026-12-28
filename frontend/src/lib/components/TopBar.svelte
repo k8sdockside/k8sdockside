@@ -34,7 +34,7 @@
 </script>
 
 <header class="topbar">
-    <div class="lead" class:traffic-lights={trafficLights}>
+    <div class={['lead', { 'traffic-lights': trafficLights }]}>
         <MenuBar />
     </div>
 

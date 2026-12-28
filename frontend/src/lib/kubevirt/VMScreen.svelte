@@ -145,11 +145,11 @@
     <div class="bar">
         <span class="tag" title="The virtual machine's display, as virt-api's VNC screenshot">console</span>
         <span class="what" title={`${tab.namespace}/${tab.name}`}>{tab.name}</span>
-        <span class="where" class:on={typing}>
+        <span class={['where', { on: typing }]}>
             {typing ? 'keys go to the VM — click outside to stop' : 'click the screen to type'}
         </span>
 
-        <span class="state" class:error={!!error} class:live={!error && !paused}>
+        <span class={['state', { error: !!error, live: !error && !paused }]}>
             {#if error}
                 Failed
             {:else if paused}
@@ -189,8 +189,7 @@
     <!-- A focusable surface that takes the keyboard, as a terminal is. -->
     <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
     <div
-        class="body"
-        class:typing
+        class={['body', { typing }]}
         bind:this={body}
         tabindex="0"
         role="application"
@@ -201,7 +200,7 @@
         onblur={() => (typing = false)}
     >
         {#if src}
-            <img {src} alt="The display of {tab.name}" class:stale={!!error} />
+            <img {src} alt="The display of {tab.name}" class={{ stale: !!error }} />
         {/if}
         {#if error}
             <p class="message">{error}</p>

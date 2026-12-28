@@ -82,8 +82,7 @@
 <!-- svelte-ignore a11y_click_events_have_key_events -->
 <div class="host" onclick={(e) => e.stopPropagation()}>
     <button
-        class="trigger"
-        class:changed={showing.length !== columns.length || resized}
+        class={['trigger', { changed: showing.length !== columns.length || resized }]}
         bind:this={buttonEl}
         aria-haspopup="menu"
         aria-expanded={open}
@@ -102,7 +101,7 @@
                 <!-- Unkeyed, by position: two columns can share a name, and a
                      keyed block throws on the repeat. -->
                 {#each columns as column}
-                    {@const on = !off.has(column.key)}
+                    {const on = $derived(!off.has(column.key))}
                     <button
                         role="menuitemcheckbox"
                         aria-checked={on}

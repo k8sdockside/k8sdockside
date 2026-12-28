@@ -53,7 +53,7 @@
         <button
             role="radio"
             aria-checked={value === option.value}
-            class:selected={value === option.value}
+            class={{ selected: value === option.value }}
             tabindex={value === option.value ? 0 : -1}
             onclick={() => onchange(option.value)}
             onkeydown={onKey}

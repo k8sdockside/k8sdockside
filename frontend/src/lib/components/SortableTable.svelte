@@ -134,13 +134,8 @@
     }
 
     /** Puts a checkbox in its third state, which is a property and not an attribute. */
-    function indeterminate(node: HTMLInputElement, value: boolean) {
-        node.indeterminate = value;
-        return {
-            update(next: boolean) {
-                node.indeterminate = next;
-            },
-        };
+    function indeterminate(node: HTMLInputElement) {
+        node.indeterminate = somePicked;
     }
 
     /**
@@ -389,7 +384,7 @@
                     <input
                         type="checkbox"
                         checked={allPicked}
-                        use:indeterminate={somePicked}
+                        {@attach indeterminate}
                         onchange={pickAll}
                         aria-label="Select all"
                         title={allPicked ? 'Clear the selection' : 'Select every row shown'}
@@ -402,8 +397,7 @@
                  The settings key that tells those two apart is column.key. -->
             {#each shown as column (column.index)}
                 <th
-                    class:sorted={sortColumn === column.index}
-                    class:pinned={!!widths[column.key]}
+                    class={{ sorted: sortColumn === column.index, pinned: !!widths[column.key] }}
                     style={sized(column.key)}
                     aria-sort={sortColumn === column.index
                         ? sortDescending
@@ -425,8 +419,7 @@
                         <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
                         <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
                         <div
-                            class="grip"
-                            class:dragging={drag?.key === column.key}
+                            class={['grip', { dragging: drag?.key === column.key }]}
                             role="separator"
                             aria-orientation="vertical"
                             aria-label="Resize {column.name}"
@@ -452,11 +445,10 @@
             <tr class="spacer" aria-hidden="true" style:height="{first * rowHeight}px"><td colspan={shown.length + (picked ? 1 : 0)}></td></tr>
         {/if}
         {#each drawn as row, i (row.id)}
-            {@const at = first + i}
+            {const at = $derived(first + i)}
             <tr
                 data-row
-                class:selected={selectedRowId === row.id}
-                class:picked={picked?.has(row.id)}
+                class={{ selected: selectedRowId === row.id, picked: picked?.has(row.id) }}
                 onclick={(event) => press(row, at, event)}
             >
                 {#if picked}
@@ -476,9 +468,9 @@
                      one takes its cells with it. Each still knows where its own
                      cell sits in the row the backend sent. -->
                 {#each shown as column (column.index)}
-                    {@const value = row.cells[column.index]}
+                    {const value = $derived(row.cells[column.index])}
                     <td class={value?.tone} style={sized(column.key)}>
-                        {#if cell}{@render cell(row, column.index)}{:else if value?.at}{@const moment = timeCell(value.text, value.at)}<span title={moment.title}>{moment.text}</span>{:else}{value?.text ?? ''}{/if}
+                        {#if cell}{@render cell(row, column.index)}{:else if value?.at}{const moment = $derived(timeCell(value.text, value.at))}<span title={moment.title}>{moment.text}</span>{:else}{value?.text ?? ''}{/if}
                     </td>
                 {/each}
             </tr>

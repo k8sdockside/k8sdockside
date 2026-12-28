@@ -28,7 +28,7 @@
     let explanation = $derived(classify(message));
 </script>
 
-<div class="error-state" class:compact>
+<div class={['error-state', { compact }]}>
     <div class="mark"><Icon name="alert" size={compact ? 18 : 26} /></div>
 
     <h2>{explanation.headline}</h2>

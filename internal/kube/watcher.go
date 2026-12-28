@@ -79,7 +79,11 @@ type Watcher struct {
 	mu       sync.Mutex
 	clusters map[string]*cluster
 	subs     map[string]*subscription
-	nextID   atomic.Uint64
+	// prints is the connectionPrint each context's client was last built from.
+	// It outlives the client, so that a tab left showing a failure is still
+	// told when the kubeconfig is fixed. See DropChanged.
+	prints map[string]string
+	nextID atomic.Uint64
 }
 
 // NewWatcher returns a watcher that pushes snapshots through emit. emit is
@@ -89,6 +93,7 @@ func NewWatcher(emit func(Snapshot)) *Watcher {
 		emit:     emit,
 		clusters: map[string]*cluster{},
 		subs:     map[string]*subscription{},
+		prints:   map[string]string{},
 	}
 }
 
@@ -387,6 +392,35 @@ func (w *Watcher) Disconnect(contextID string) int {
 	return len(ids)
 }
 
+// DropChanged disconnects the contexts whose kubeconfig entry is no longer the
+// one their client was built from, and returns their IDs. A client reads its
+// kubeconfig once, so without this an edited server or credential would go
+// unnoticed for as long as any tab kept the client in use.
+//
+// A context whose file cannot be read right now -- caught halfway through being
+// written, say -- keeps its connection until a later scan can tell.
+func (w *Watcher) DropChanged(contexts []Context) []string {
+	changed := []string{}
+	for _, kc := range contexts {
+		w.mu.Lock()
+		was, ok := w.prints[kc.ID]
+		w.mu.Unlock()
+		if !ok {
+			continue
+		}
+		now, err := connectionPrint(kc)
+		if err != nil || now == was {
+			continue
+		}
+		w.mu.Lock()
+		delete(w.prints, kc.ID)
+		w.mu.Unlock()
+		w.Disconnect(kc.ID)
+		changed = append(changed, kc.ID)
+	}
+	return changed
+}
+
 // SetNamespaces re-points an existing subscription at other namespaces. The
 // informer is cluster-scoped, so this is a filter change and a repaint -- no
 // watch is torn down or reopened.
@@ -464,6 +498,14 @@ func (w *Watcher) clusterFor(kc Context) (*cluster, error) {
 	if !ok {
 		// First caller builds the client, off the lock: an exec credential
 		// plugin can take seconds and must not stall other contexts.
+		//
+		// The print is taken first: an edit landing between the two is then
+		// seen as a change by the next scan rather than missed.
+		if print, err := connectionPrint(kc); err == nil {
+			w.mu.Lock()
+			w.prints[kc.ID] = print
+			w.mu.Unlock()
+		}
 		cl.client, cl.err = newClusterClient(kc)
 		close(cl.ready)
 	}

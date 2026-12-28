@@ -169,13 +169,13 @@
         </thead>
         <tbody>
             {#each rows as row (row.id)}
-                {@const health = row.entry.health}
-                {@const cred = soonest(row.entry)}
+                {const health = $derived(row.entry.health)}
+                {const cred = $derived(soonest(row.entry))}
                 <!-- The whole row opens the dashboard for the pointer; the
                      name is the same thing as a button, for the keyboard. -->
                 <!-- svelte-ignore a11y_click_events_have_key_events -->
                 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-                <tr class:quiet={!health} onclick={() => open(row)}>
+                <tr class={{ quiet: !health }} onclick={() => open(row)}>
                     <td class="cluster">
                         <span class="swatch" style:background={row.color}></span>
                         <button class="name" onclick={(e) => { e.stopPropagation(); open(row); }} title="Open {row.name}'s dashboard">

@@ -440,8 +440,7 @@
                 </button>
                 <span class="spacer"></span>
                 <button
-                    class="tool"
-                    class:on={arranging}
+                    class={['tool', { on: arranging }]}
                     aria-pressed={arranging}
                     aria-expanded={arranging}
                     title="Change the order of the sections, for every object"
@@ -462,10 +461,14 @@
                     <ol class="arrange-list">
                         {#each ordered as key, i (key)}
                             <li
-                                class="arrange-item"
-                                class:dragging={dragKey === key}
-                                class:drop-before={dropAt === i && dragKey !== key}
-                                class:drop-after={dropAt === ordered.length && i === ordered.length - 1 && dragKey !== key}
+                                class={[
+                                    'arrange-item',
+                                    {
+                                        dragging: dragKey === key,
+                                        'drop-before': dropAt === i && dragKey !== key,
+                                        'drop-after': dropAt === ordered.length && i === ordered.length - 1 && dragKey !== key,
+                                    },
+                                ]}
                                 draggable="true"
                                 ondragstart={(e) => startDrag(e, key)}
                                 ondragover={(e) => overDrag(e, i)}
@@ -544,7 +547,7 @@
                          pods it selects: each a link to open in this panel. -->
                     <ObjectLinks object={target} revision={detail.revision} conditions={!isMachine} part={key} />
                 {:else if isPluginSection(key)}
-                    {@const entry = pluginEntries.get(key)}
+                    {const entry = $derived(pluginEntries.get(key))}
                     {#if entry}
                         <PanelSection id={key} title={entry.section.label} by={entry.plugin.name} what="this section">
                             <!-- Each is a frame of its own that loads a page and
@@ -573,8 +576,8 @@
                 {:else if detail.error}
                     <ErrorState message={detail.error} compact />
                 {:else}
-                    {@const describeFolded = workspace.isSectionFolded(DESCRIBE_SECTION)}
-                    <div class="plugin-section describe-head" class:folded={describeFolded}>
+                    {const describeFolded = $derived(workspace.isSectionFolded(DESCRIBE_SECTION))}
+                    <div class={['plugin-section describe-head', { folded: describeFolded }]}>
                         <h3>
                             <FoldButton
                                 folded={describeFolded}
@@ -601,7 +604,7 @@
                                  far enough down the report to be off screen: "3 of
                                  7" is what says there is more to see, and "no
                                  matches" is what stops you looking. -->
-                            <span class="hits" class:none={hits === 0} aria-live="polite">
+                            <span class={['hits', { none: hits === 0 }]} aria-live="polite">
                                 {hits === 0 ? 'No matches' : `${current + 1} of ${hits}`}
                             </span>
                             <button
@@ -625,8 +628,7 @@
                         {/if}
 
                         <button
-                            class="toggle"
-                            class:done={copied}
+                            class={['toggle', { done: copied }]}
                             title="Copy the whole report{isSecret && !detail.revealed ? ', values still encoded' : ''}"
                             aria-label="Copy the report"
                             onclick={() => void copyReport()}
@@ -637,8 +639,7 @@
 
                         {#if isSecret}
                             <button
-                                class="toggle"
-                                class:on={detail.revealed}
+                                class={['toggle', { on: detail.revealed }]}
                                 aria-pressed={detail.revealed}
                                 title={detail.revealed
                                     ? 'Show the values base64-encoded again'
@@ -653,7 +654,7 @@
 
                     <!-- Written on one line so that no whitespace from the template
                          itself lands inside the pre. -->
-                    <pre class="selectable" bind:this={reportEl}>{#each parts as part, i (i)}{#if part.hit >= 0}<mark data-hit={part.hit} class:current={part.hit === current}>{part.text}</mark>{:else}{part.text}{/if}{/each}</pre>
+                    <pre class="selectable" bind:this={reportEl}>{#each parts as part, i (i)}{#if part.hit >= 0}<mark data-hit={part.hit} class={{ current: part.hit === current }}>{part.text}</mark>{:else}{part.text}{/if}{/each}</pre>
                     {/if}
                 {/if}
                 {/if}

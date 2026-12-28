@@ -580,8 +580,7 @@
      it, so the hint and the controls take a drop as readily as the tabs. -->
 <!-- svelte-ignore a11y_no_static_element_interactions -->
 <div
-    class="strip {rule}"
-    class:in-drag={currentTabDrag() !== null}
+    class={['strip', rule, { 'in-drag': currentTabDrag() !== null }]}
     bind:this={rootEl}
     ondragover={dragOverStrip}
     ondrop={drop}
@@ -601,14 +600,18 @@
         <!-- svelte-ignore a11y_interactive_supports_focus -->
         <div class="tabbar" role="tablist" aria-label={label} bind:this={stripEl} onscroll={measure}>
             {#each tabs as tab, index (tab.id)}
-                {@const active = activeId === tab.id}
+                {const active = $derived(activeId === tab.id)}
                 <div
-                    class="tab"
+                    class={[
+                        'tab',
+                        {
+                            active,
+                            dragging: dragIndex === index,
+                            'adopt-before': adoptAt === index,
+                            'adopt-after': adoptAt === tabs.length && index === tabs.length - 1,
+                        },
+                    ]}
                     data-tab-id={tab.id}
-                    class:active
-                    class:dragging={dragIndex === index}
-                    class:adopt-before={adoptAt === index}
-                    class:adopt-after={adoptAt === tabs.length && index === tabs.length - 1}
                     role="tab"
                     tabindex={active ? 0 : -1}
                     aria-selected={active}
@@ -631,8 +634,7 @@
                     {/if}
                     {#if tab.closable !== false}
                     <button
-                        class="close"
-                        class:modified={tab.modified}
+                        class={['close', { modified: tab.modified }]}
                         aria-label={tab.modified
                             ? `Close ${tab.title} — unsaved changes`
                             : `Close ${tab.title}`}
@@ -657,10 +659,10 @@
 
         <!-- Overlaid rather than laid out beside the tabs, so appearing and
              disappearing does not shift them sideways under the pointer. -->
-        <button class="nudge left" class:shown={canLeft} aria-label="Scroll tabs left" onclick={() => nudge(-1)}>
+        <button class={['nudge left', { shown: canLeft }]} aria-label="Scroll tabs left" onclick={() => nudge(-1)}>
             <Icon name="chevron-left" size={14} />
         </button>
-        <button class="nudge right" class:shown={canRight} aria-label="Scroll tabs right" onclick={() => nudge(1)}>
+        <button class={['nudge right', { shown: canRight }]} aria-label="Scroll tabs right" onclick={() => nudge(1)}>
             <Icon name="chevron-right" size={14} />
         </button>
     </div>

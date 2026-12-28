@@ -36,7 +36,7 @@
     {#each ITEMS as item (item.pane)}
         {@const count = workspace.panes[item.pane].tabs.length}
         <button
-            class:current={viewport.focus === item.pane}
+            class={{ current: viewport.focus === item.pane }}
             aria-current={viewport.focus === item.pane ? 'page' : undefined}
             disabled={item.pane !== 'main' && count === 0}
             title={nameOf(item.pane) || item.label}

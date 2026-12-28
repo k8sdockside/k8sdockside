@@ -7,10 +7,10 @@ const Subscribe = vi.fn();
 const Unsubscribe = vi.fn();
 const SetNamespaces = vi.fn();
 
-let handler: (event: { data: unknown }) => void = () => {};
+const handlers = new Map<string, (event: { data: unknown }) => void>();
 
 vi.mock('@wailsio/runtime', () => ({
-    Events: { On: vi.fn((_: string, fn: (event: { data: unknown }) => void) => { handler = fn; }) },
+    Events: { On: vi.fn((name: string, fn: (event: { data: unknown }) => void) => { handlers.set(name, fn); }) },
 }));
 vi.mock('../../../bindings/github.com/k8sdockside/k8sdockside/internal/services', () => ({
     LogService: {
@@ -32,7 +32,7 @@ const EMPTY = { kind: 'helmreleases', columns: ['Name'], rows: [], namespaced: t
 
 /** A snapshot arriving from the backend for one subscription. */
 function push(subscriptionId: string, table = EMPTY): void {
-    handler({ data: { subscriptionId, table } });
+    handlers.get('resource:snapshot')?.({ data: { subscriptionId, table } });
 }
 
 beforeEach(() => {
@@ -165,5 +165,27 @@ describe('opening', () => {
         subscribe('ctx', 'pods', [], vi.fn(), failed, opened);
         await vi.waitFor(() => expect(failed).toHaveBeenCalledWith('connection refused'));
         expect(opened).not.toHaveBeenCalled();
+    });
+});
+
+// The backend drops a context's connection, watches and all, when its
+// kubeconfig entry changes.
+describe('a context whose kubeconfig changed', () => {
+    const reconnect = (contextId: string) => handlers.get('context:reconnect')?.({ data: contextId });
+
+    test('tells the views on it, and only those still open', () => {
+        const [edited, other, gone] = [vi.fn(), vi.fn(), vi.fn()];
+        const open = (id: string, tell: () => void) => subscribe(id, 'pods', [], vi.fn(), vi.fn(), undefined, tell);
+        const a = open('edited', edited);
+        const b = open('other', other);
+        open('edited', gone).close();
+
+        reconnect('edited');
+
+        expect(edited).toHaveBeenCalledOnce();
+        expect(other).not.toHaveBeenCalled();
+        expect(gone).not.toHaveBeenCalled();
+        a.close();
+        b.close();
     });
 });

@@ -286,11 +286,11 @@
             <div class="stat"><p class="value">{stats.subjects}</p><p class="label">Subjects granted something</p></div>
             <div class="stat"><p class="value">{stats.bindings}</p><p class="label">Bindings</p></div>
             <div class="stat"><p class="value">{stats.roles}</p><p class="label">Roles</p></div>
-            <button class="stat" class:alert={stats.admins > 0} onclick={showClusterAdmins} title="Show who holds cluster-admin">
+            <button class={['stat', { alert: stats.admins > 0 }]} onclick={showClusterAdmins} title="Show who holds cluster-admin">
                 <p class="value">{stats.admins}</p>
                 <p class="label">Cluster-admin holders</p>
             </button>
-            <button class="stat" class:warn={stats.risky > 0} onclick={showRiskyRoles} title="Show only the bindings to high-risk roles">
+            <button class={['stat', { warn: stats.risky > 0 }]} onclick={showRiskyRoles} title="Show only the bindings to high-risk roles">
                 <p class="value">{stats.risky}</p>
                 <p class="label">High-risk roles in use</p>
             </button>
@@ -300,9 +300,9 @@
         </section>
 
         <nav class="modes" aria-label="Access views">
-            <button class:on={mode === 'map'} onclick={() => (mode = 'map')}><Icon name="graph" size={14} /> Map</button>
-            <button class:on={mode === 'whocan'} onclick={() => (mode = 'whocan')}><Icon name="search" size={14} /> Who can…?</button>
-            <button class:on={mode === 'mine'} onclick={() => (mode = 'mine')}><Icon name="user" size={14} /> My access</button>
+            <button class={{ on: mode === 'map' }} onclick={() => (mode = 'map')}><Icon name="graph" size={14} /> Map</button>
+            <button class={{ on: mode === 'whocan' }} onclick={() => (mode = 'whocan')}><Icon name="search" size={14} /> Who can…?</button>
+            <button class={{ on: mode === 'mine' }} onclick={() => (mode = 'mine')}><Icon name="user" size={14} /> My access</button>
         </nav>
 
         {#if mode === 'map'}
@@ -339,7 +339,7 @@
                 <span class="muted">Point at anything to trace it; click to pin and explain.</span>
             </div>
 
-            <div class="map" class:with-detail={selected !== null} bind:this={mapEl}>
+            <div class={['map', { 'with-detail': selected !== null }]} bind:this={mapEl}>
                 <div class="canvas">
                     {#if graph.bindings.length === 0 && graph.roles.length === 0}
                         <div class="empty">
@@ -362,8 +362,7 @@
                         <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
                         <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
                         <div
-                            class="handle"
-                            class:active={sideDrag !== null}
+                            class={['handle', { active: sideDrag !== null }]}
                             role="separator"
                             aria-label="Resize the detail panel"
                             aria-orientation="vertical"

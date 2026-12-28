@@ -57,11 +57,7 @@
      */
     function toBody(node: HTMLElement) {
         document.body.appendChild(node);
-        return {
-            destroy() {
-                node.remove();
-            },
-        };
+        return () => node.remove();
     }
 
     /** Where tools.run puts the file the user chose, when it asks for one. */
@@ -841,7 +837,7 @@
 
 <svelte:window onmessage={onMessage} />
 
-<div class="host" class:section={!!section} style:height={section ? `${height}px` : null}>
+<div class={['host', { section: !!section }]} style:height={section ? `${height}px` : null}>
     {#if section && (!plugin || !page || plugin.disabled)}
         <!-- A section whose plugin has gone draws nothing: the panel is about
              the object, and a notice about a missing plugin is noise there. -->
@@ -884,8 +880,8 @@
         </div>
 
         {#if confirming}
-            {@const c = confirming}
-            <div class="scrim" use:toBody>
+            {const c = $derived(confirming)}
+            <div class="scrim" {@attach toBody}>
                 <div class="dialog" role="alertdialog" aria-modal="true" aria-labelledby="plugin-confirm-title">
                     <h2 id="plugin-confirm-title">{c.title}</h2>
                     <p>
@@ -934,8 +930,7 @@
                     <div class="buttons">
                         <button class="cancel" onclick={() => c.answer(false)}>Cancel</button>
                         <button
-                            class="apply"
-                            class:danger={c.danger}
+                            class={['apply', { danger: c.danger }]}
                             disabled={!answerable}
                             onclick={() => c.answer(true)}>{c.apply}</button
                         >

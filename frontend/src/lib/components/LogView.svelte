@@ -97,7 +97,7 @@
             <div class="picker" role="group" aria-label="Containers to follow">
                 {#each doc.containers as container (container.pod + container.container)}
                     <button
-                        class:on={doc.selected.includes(container.container)}
+                        class={{ on: doc.selected.includes(container.container) }}
                         aria-pressed={doc.selected.includes(container.container)}
                         title={manyPods
                             ? `${container.container} in ${container.pod}`
@@ -116,8 +116,7 @@
         </label>
 
         <button
-            class="toggle"
-            class:on={doc.follow}
+            class={['toggle', { on: doc.follow }]}
             aria-pressed={doc.follow}
             title={doc.follow ? 'Stop following' : 'Follow'}
             onclick={() => logs.setFollow(tab.id, tab, !doc.follow)}
@@ -127,8 +126,7 @@
         </button>
 
         <button
-            class="toggle"
-            class:nudge={doc.status === 'ended'}
+            class={['toggle', { nudge: doc.status === 'ended' }]}
             title="Open the stream again, from the beginning"
             onclick={() => void logs.reload(tab.id, tab)}
         >

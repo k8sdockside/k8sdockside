@@ -1,6 +1,8 @@
 package kube
 
 import (
+	"os"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -200,5 +202,66 @@ func TestAPingWarmsDiscoveryOnce(t *testing.T) {
 	time.Sleep(50 * time.Millisecond)
 	if n := srv.count("/apis"); n != 1 {
 		t.Errorf("/apis fetched %d times for three pings, want once", n)
+	}
+}
+
+// An edited kubeconfig takes effect on the next scan, even with a tab holding
+// the old connection open; an edit to anything else in the file does not
+// disturb it.
+func TestDropChangedLetsGoOfAnEditedContext(t *testing.T) {
+	before, after := newFakeServer(t), newFakeServer(t)
+	got := &snapshotsFor{}
+	w := NewWatcher(got.emit)
+	t.Cleanup(w.Close)
+	kc := kubeconfigFor(t, before.URL)
+	subscribed(t, w, got, kc)
+
+	edit := func(old, replacement string) {
+		t.Helper()
+		data, err := os.ReadFile(kc.File)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(kc.File, []byte(strings.Replace(string(data), old, replacement, 1)), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	if changed := w.DropChanged([]Context{kc}); len(changed) != 0 {
+		t.Fatalf("an untouched kubeconfig dropped %v", changed)
+	}
+	edit("current-context: test", "current-context: other")
+	if changed := w.DropChanged([]Context{kc}); len(changed) != 0 {
+		t.Fatalf("moving the current context dropped %v", changed)
+	}
+
+	edit(before.URL, after.URL)
+	if changed := w.DropChanged([]Context{kc}); len(changed) != 1 || changed[0] != kc.ID {
+		t.Fatalf("DropChanged = %v after the server changed, want the context", changed)
+	}
+	subscribed(t, w, got, kc)
+	if after.count("/api/v1/pods") == 0 {
+		t.Error("the new subscription did not go to the new server")
+	}
+	if changed := w.DropChanged([]Context{kc}); len(changed) != 0 {
+		t.Errorf("the rebuilt connection was dropped again: %v", changed)
+	}
+}
+
+// A kubeconfig caught halfway through being written says nothing about whether
+// the connection is out of date.
+func TestDropChangedKeepsAContextItCannotRead(t *testing.T) {
+	srv := newFakeServer(t)
+	got := &snapshotsFor{}
+	w := NewWatcher(got.emit)
+	t.Cleanup(w.Close)
+	kc := kubeconfigFor(t, srv.URL)
+	subscribed(t, w, got, kc)
+
+	if err := os.WriteFile(kc.File, []byte("clusters: ["), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if changed := w.DropChanged([]Context{kc}); len(changed) != 0 {
+		t.Errorf("an unreadable kubeconfig dropped %v", changed)
 	}
 }

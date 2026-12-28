@@ -165,7 +165,7 @@
     }
 </script>
 
-<section class="budget" class:compact class:folded>
+<section class={['budget', { compact, folded }]}>
     <header>
         <h2>
             {#if ontoggle}
@@ -197,7 +197,7 @@
         {/if}
 
         {#each amounts as amount (amount.label)}
-            {@const bars = barsFor(amount)}
+            {const bars = $derived(barsFor(amount))}
             <article class="amount">
                 <div class="amount-head">
                     <span class="name">{amount.label}</span>
@@ -208,10 +208,9 @@
                     <div class="bar">
                         <span class="bar-label">{bar.label}</span>
                         {#if bar.track}
-                            <div class="track" class:relative={bar.relative}>
+                            <div class={['track', { relative: bar.relative }]}>
                                 <div
-                                    class="fill {bar.label.toLowerCase()}"
-                                    class:over={bar.overcommitted}
+                                    class={['fill', bar.label.toLowerCase(), { over: bar.overcommitted }]}
                                     style:width="{bar.percent}%"
                                 ></div>
                             </div>

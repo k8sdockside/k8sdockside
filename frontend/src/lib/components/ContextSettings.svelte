@@ -124,8 +124,7 @@
         <div class="swatches">
             {#each CONTEXT_COLORS as option (option.value)}
                 <button
-                    class="swatch"
-                    class:chosen={color.toLowerCase() === option.value.toLowerCase()}
+                    class={['swatch', { chosen: color.toLowerCase() === option.value.toLowerCase() }]}
                     style:background={option.value}
                     title={option.name}
                     aria-label={option.name}

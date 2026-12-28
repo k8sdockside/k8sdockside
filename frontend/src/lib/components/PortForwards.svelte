@@ -125,7 +125,7 @@
             </thead>
             <tbody>
                 {#each rows as forward (forward.id)}
-                    <tr class:live={forward.state === 'active'}>
+                    <tr class={{ live: forward.state === 'active' }}>
                         <td class="mono">
                             {#if forward.state === 'active' && forward.localPort}
                                 <button class="link" onclick={() => open(forward)} title="Open in your browser">

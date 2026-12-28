@@ -269,7 +269,7 @@
     {/if}
 
     {#if result}
-        {@const [left, right] = sides()}
+        {const [left, right] = $derived(sides())}
         <section class="result">
             <div class="summary">
                 {#if result.leftError}
@@ -304,9 +304,7 @@
                         </button>
                     {:else}
                         <div
-                            class="row"
-                            class:del={block.line.op === '-'}
-                            class:add={block.line.op === '+'}
+                            class={['row', { del: block.line.op === '-', add: block.line.op === '+' }]}
                             role="row"
                         >
                             <span class="n" role="cell">{block.line.left || ''}</span>

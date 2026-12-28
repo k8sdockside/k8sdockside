@@ -48,8 +48,7 @@
         {#each shown as pill, index (pill.label + index)}
             {#if selectable}
                 <button
-                    class="pill {pill.tone}"
-                    class:off={!selected.includes(pill.label)}
+                    class={['pill', pill.tone, { off: !selected.includes(pill.label) }]}
                     aria-pressed={selected.includes(pill.label)}
                     aria-label={title(pill)}
                     title={title(pill)}

@@ -43,7 +43,7 @@
             <div class="layer" style:background-image="url('{url}')" transition:fade={{ duration: 1400 }}></div>
         {/key}
     {/if}
-    <div class="scrim" class:bare={!url}></div>
+    <div class={['scrim', { bare: !url }]}></div>
 </div>
 
 <style>

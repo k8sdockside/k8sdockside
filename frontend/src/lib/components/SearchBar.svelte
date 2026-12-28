@@ -292,7 +292,7 @@
 <!-- svelte-ignore a11y_no_static_element_interactions -->
 <!-- svelte-ignore a11y_click_events_have_key_events -->
 <div class="host" onclick={(e) => e.stopPropagation()}>
-    <div class="field" class:focused={search.open}>
+    <div class={['field', { focused: search.open }]}>
         {#if search.running}
             <span class="spinner" role="status" aria-label="Searching"></span>
         {:else}
@@ -417,8 +417,8 @@
                                 <span class="count">{group.hits.length}</span>
                             </p>
                             {#each group.hits as hit, i (hitKey(hit))}
-                                {@const index = group.offset + i}
-                                {@const links = pluginLinksFor(hit, workspace.enabledPlugins)}
+                                {const index = $derived(group.offset + i)}
+                                {const links = $derived(pluginLinksFor(hit, workspace.enabledPlugins))}
                                 <div class="hit" data-active={index === active}>
                                     <button class="open" onclick={() => openHit(hit)} onmouseenter={() => (active = index)}>
                                         <span class="kind" title={hit.group ? `${hit.apiKind}.${hit.group}` : hit.apiKind}>
