@@ -52,7 +52,7 @@ func opener(logs map[string]string) func(context.Context, logSource) (io.ReadClo
 // a container that cannot be read is named rather than failing the rest.
 func TestGatherMergesByTimeAndReportsFailures(t *testing.T) {
 	var o LogOverview
-	o.gather(t.Context(), []logSource{{"a", "one", "app", 0}, {"b", "two", "app", 0}, {"b", "shut", "app", 0}}, opener(map[string]string{
+	o.gather(t.Context(), []logSource{{"a", "one", "app", 0}, {"b", "two", "app", 0}, {"b", "shut", "app", 0}}, logBounds{tail: overviewTail, lines: overviewLines}, opener(map[string]string{
 		"one": "2026-01-01T10:00:00.1Z first\n2026-01-01T10:00:02Z \x1b[31mERROR\x1b[0m third\n",
 		"two": "2026-01-01T10:00:00.15Z second\nnot a stamped line\n",
 	}))
@@ -90,7 +90,7 @@ func TestGatherKeepsTheNewestLines(t *testing.T) {
 	}
 
 	var o LogOverview
-	o.gather(t.Context(), sources, opener(logs))
+	o.gather(t.Context(), sources, logBounds{tail: overviewTail, lines: overviewLines}, opener(logs))
 	if len(o.Entries) != overviewLines || !o.Truncated {
 		t.Fatalf("kept %d entries, truncated %v", len(o.Entries), o.Truncated)
 	}
@@ -99,6 +99,34 @@ func TestGatherKeepsTheNewestLines(t *testing.T) {
 	}
 	if o.Partial != len(sources) {
 		t.Errorf("partial = %d, want every container", o.Partial)
+	}
+}
+
+// The dashboard's few lines are the newest of the whole cluster, not a few of
+// each container.
+func TestGatherKeepsToTheBoundsItIsGiven(t *testing.T) {
+	var o LogOverview
+	o.gather(t.Context(), []logSource{{pod: "old"}, {pod: "new"}}, logBounds{tail: 2, lines: 2}, opener(map[string]string{
+		"old": "2026-01-01T10:00:00Z a\n2026-01-01T10:00:01Z b\n",
+		"new": "2026-01-01T10:00:02Z c\n2026-01-01T10:00:03Z d\n",
+	}))
+	if len(o.Entries) != 2 || o.Entries[0].Text != "c" || o.Entries[1].Text != "d" {
+		t.Errorf("entries = %v, want the two newest", o.Entries)
+	}
+}
+
+// One level is picked out before the total is cut, or a chatty container's info
+// lines would push out the errors that were asked for.
+func TestGatherKeepsOneLevel(t *testing.T) {
+	var o LogOverview
+	o.gather(t.Context(), []logSource{{pod: "app"}}, logBounds{tail: 3, lines: 1, level: LevelError}, opener(map[string]string{
+		"app": "2026-01-01T10:00:00Z ERROR broke\n2026-01-01T10:00:01Z INFO a\n2026-01-01T10:00:02Z INFO b\n",
+	}))
+	if len(o.Entries) != 1 || o.Entries[0].Text != "ERROR broke" {
+		t.Errorf("entries = %v, want the error alone", o.Entries)
+	}
+	if o.Partial != 1 {
+		t.Errorf("partial = %d, want the container counted by what was read of it", o.Partial)
 	}
 }
 

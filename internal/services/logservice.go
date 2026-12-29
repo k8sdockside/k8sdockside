@@ -81,6 +81,17 @@ func (s *LogService) Overview(contextID string, namespaces []string, minutes int
 	return s.watcher.LogOverview(kc, namespaces, minutes)
 }
 
+// Latest reads the newest few lines any container in the cluster logged, for
+// the dashboard: of one level alone unless that is empty, and further back when
+// deep is set.
+func (s *LogService) Latest(contextID, level string, deep bool) (kube.LogOverview, error) {
+	kc, err := s.resolve(contextID)
+	if err != nil {
+		return kube.LogOverview{Entries: []kube.LogEntry{}, Failed: []kube.LogFailure{}}, err
+	}
+	return s.watcher.LatestLogs(kc, level, deep)
+}
+
 // Crashes lists the containers in the given namespaces, or in the whole cluster
 // when none are given, that have crashed or restarted.
 func (s *LogService) Crashes(contextID string, namespaces []string) ([]kube.Crash, error) {

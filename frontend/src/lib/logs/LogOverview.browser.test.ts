@@ -1,6 +1,7 @@
 import { beforeEach, expect, test, vi } from 'vitest';
 import { page } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
+import { LOG_OVERVIEW } from '../catalogue';
 import { fields } from '../state/fields';
 
 const Overview = vi.hoisted(() => vi.fn());
@@ -15,6 +16,8 @@ vi.mock('../../../bindings/github.com/k8sdockside/k8sdockside/internal/services'
 
 const { pageState } = await import('./pagestate');
 const { default: LogOverview } = await import('./LogOverview.svelte');
+const { logFocus } = await import('../state/eventfocus.svelte');
+const { detail } = await import('../state/detail.svelte');
 
 const NOW = Date.UTC(2026, 0, 1, 10, 15, 0);
 const line = (secondsAgo: number, pod: string, level: string, text: string, namespace = 'shop') => ({
@@ -131,4 +134,44 @@ test('a cluster that cannot be read says so', async () => {
     Overview.mockRejectedValue(new Error('connection refused'));
     open();
     await expect.element(page.getByText('connection refused')).toBeVisible();
+});
+
+const opened = () => document.querySelector('.entry.open .text')?.textContent?.trim();
+
+test('a line opened from elsewhere is shown whatever was hiding it, and the filters are a click away', async () => {
+    const contextId = `/cfg::ctx-${n++}`;
+    pageState.keep(contextId, LOG_OVERVIEW, { query: 'nothing like it', hidden: ['error'], namespaces: ['kube-system'], minutes: 5 });
+    logFocus.request(contextId, LINES[1]!);
+    render(LogOverview, { contextId });
+
+    await expect.poll(opened).toBe(DECLINED);
+    expect(Overview).toHaveBeenCalledTimes(1);
+    expect(Overview.mock.lastCall?.[1]).toEqual([]);
+    expect(pageState.recall(contextId, LOG_OVERVIEW, 'query', '')).toBe('nothing like it');
+
+    await page.getByRole('button', { name: 'Pod details' }).click();
+    expect(detail.target).toEqual({ contextId, kind: 'pods', namespace: 'shop', name: 'pay-1' });
+
+    await page.getByRole('button', { name: 'Back to my filters' }).click();
+    await expect.poll(() => Overview.mock.lastCall?.slice(1)).toEqual([['kube-system'], 5]);
+    await expect.element(page.getByRole('textbox', { name: 'Search' })).toHaveValue('nothing like it');
+});
+
+test('a line already read opens without reading again, while the page is up', async () => {
+    const contextId = `/cfg::ctx-${n++}`;
+    render(LogOverview, { contextId });
+    await expect.poll(messages).toHaveLength(4);
+    logFocus.request(contextId, LINES[2]!);
+    await expect.poll(opened).toBe('slow query');
+    expect(Overview).toHaveBeenCalledTimes(1);
+});
+
+test('a line that is no longer read is shown all the same', async () => {
+    const contextId = `/cfg::ctx-${n++}`;
+    logFocus.request(contextId, line(10, 'busy-1', 'info', 'long gone'));
+    render(LogOverview, { contextId });
+    await expect.element(page.getByText('is not among the ones read here')).toBeVisible();
+    await expect.element(page.getByText('long gone')).toBeVisible();
+    await page.getByRole('button', { name: 'Dismiss' }).click();
+    await expect.poll(() => page.getByText('long gone').elements()).toHaveLength(0);
 });

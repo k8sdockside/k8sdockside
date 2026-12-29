@@ -102,12 +102,7 @@ func (w *Watcher) Health(kc Context) (ClusterHealth, error) {
 		}
 		sort.Strings(out.NotReadyNodes)
 
-		out.PodsTotal = len(pods)
-		for i := range pods {
-			if nestedString(&pods[i], "status", "phase") == "Running" {
-				out.PodsRunning++
-			}
-		}
+		out.PodsRunning, out.PodsTotal, _ = countPods(pods)
 		out.Pods = podTrouble(pods)
 
 		// Events are allowed to fail -- see above.

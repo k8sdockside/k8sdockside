@@ -11,8 +11,9 @@
     import ResourceBudget from '../budget/ResourceBudget.svelte';
     import ErrorState from './ErrorState.svelte';
     import Icon from './Icon.svelte';
-    import SortableTable from './SortableTable.svelte';
     import EventTimeline from './EventTimeline.svelte';
+    import RecentEvents from '../logs/RecentEvents.svelte';
+    import RecentLogs from '../logs/RecentLogs.svelte';
     import WhenVisible from './WhenVisible.svelte';
     import LoadingState from './LoadingState.svelte';
     import { detail } from '../state/detail.svelte';
@@ -385,11 +386,6 @@
     function plural(n: number, one: string, many: string = one + 's'): string {
         return `${n} ${n === 1 ? one : many}`;
     }
-
-    function statTone(stat: kube.Stat): string {
-        if (stat.total === 0) return 'muted';
-        return stat.ready === stat.total ? 'ok' : 'warn';
-    }
 </script>
 
 <div class="dashboard" style:--ctx-color={color}>
@@ -461,20 +457,25 @@
             </p>
         {/if}
 
-        <section class="stats">
-            {#each overview.stats as stat (stat.label)}
-                <button
-                    class="stat {statTone(stat)}"
-                    onclick={() => workspace.openTab(contextId, stat.kind)}
-                    title="Open {stat.label}"
-                >
-                    <p class="value">
-                        {stat.ready}<span class="of">/{stat.total}</span>
-                    </p>
-                    <p class="label">{stat.label}</p>
-                </button>
-            {/each}
-        </section>
+        <div class="stats-room">
+            <section class="stats" aria-label="Key numbers">
+                {#each overview.stats as stat (stat.label)}
+                    <button
+                        class="stat {stat.tone}"
+                        onclick={() => workspace.openTab(contextId, stat.kind)}
+                        title="Open {stat.label}"
+                    >
+                        <p class="value">
+                            {stat.ready}<span class="of">/{stat.total}</span>
+                        </p>
+                        <p class="label">
+                            {stat.label}
+                            {#if stat.note}<span class="note">· {stat.note}</span>{/if}
+                        </p>
+                    </button>
+                {/each}
+            </section>
+        </div>
 
         <!-- The Pods tile says how many are not running; this says why, and
              points at them. Evicted pods in particular linger until someone
@@ -681,27 +682,13 @@
             <EventTimeline {contextId} namespaces={overview.namespaces} refreshKey={attempt} />
         </WhenVisible>
 
-        <section class="events">
-            <h2>
-                <button class="link" onclick={() => workspace.openTab(contextId, 'events')} title="Open every event">
-                    Recent events
-                </button>
-            </h2>
-            {#if overview.events.error}
-                <p class="status quiet">{overview.events.error}</p>
-            {:else}
-                <div class="events-table">
-                    <!-- A row opens the event where it belongs, among the
-                         others on the Events page. -->
-                    <SortableTable
-                        columns={overview.events.columns}
-                        rows={overview.events.rows}
-                        empty="Nothing to report."
-                        onselect={(row) => workspace.openEvent(contextId, row)}
-                    />
-                </div>
-            {/if}
-        </section>
+        <RecentEvents {contextId} table={overview.events} />
+
+        <!-- What the containers themselves said, under what the cluster said
+             about them. One request per container, so it waits to be seen. -->
+        <WhenVisible height={260}>
+            <RecentLogs {contextId} refreshKey={attempt} />
+        </WhenVisible>
     {/if}
 </div>
 
@@ -710,19 +697,6 @@
         height: 100%;
         overflow: auto;
         padding: 20px 24px 32px;
-    }
-
-    .status {
-        display: flex;
-        align-items: center;
-        gap: 8px;
-        color: var(--text-dim);
-        padding: 24px 0;
-    }
-
-    .status.quiet {
-        padding: 8px 0;
-        font-size: 12px;
     }
 
     .title {
@@ -810,11 +784,23 @@
         font-size: 11.5px;
     }
 
+    /* Two rows of four, or four of two where there is no room for that: never
+       a row of seven with one left over. */
+    .stats-room {
+        container-type: inline-size;
+        margin-bottom: 26px;
+    }
+
     .stats {
         display: grid;
-        grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+        grid-template-columns: repeat(4, minmax(0, 1fr));
         gap: 10px;
-        margin-bottom: 26px;
+    }
+
+    @container (max-width: 620px) {
+        .stats {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
     }
 
     .stat {
@@ -833,21 +819,6 @@
         background: var(--bg-hover);
     }
 
-    /* The heading is the link into the full list, kept looking like the
-       heading it is until pointed at. */
-    h2 .link {
-        font: inherit;
-        letter-spacing: inherit;
-        text-transform: inherit;
-        color: inherit;
-        padding: 0;
-        cursor: pointer;
-    }
-
-    h2 .link:hover {
-        color: var(--accent);
-    }
-
     .value {
         margin: 0;
         font-size: 26px;
@@ -862,6 +833,14 @@
 
     .stat.warn .value {
         color: var(--warn);
+    }
+
+    .stat.error .value {
+        color: var(--error);
+    }
+
+    .stat .note {
+        color: var(--text-faint);
     }
 
     .stat.muted .value {
@@ -1282,14 +1261,5 @@
     .head .cred .reveal:hover {
         color: var(--text);
         border-color: var(--text-faint);
-    }
-
-    /* The events panel is the shared table; it only needs a frame and a bound
-       on its height, since the dashboard scrolls as a whole. */
-    .events-table {
-        border: 1px solid var(--border);
-        border-radius: var(--radius);
-        overflow: auto;
-        max-height: 340px;
     }
 </style>

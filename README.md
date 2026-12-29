@@ -190,7 +190,7 @@ parse is listed with the reason, not quietly dropped.
 
 ### ⚡ Live, fast tables
 Watches instead of polling, with one watch per kind shared by every tab. Filter
-by any number of namespaces at once. Every kind Kubernetes 1.37 serves is here,
+by any number of namespaces at once. Every kind Kubernetes 1.38 serves is here,
 along with the Gateway API and your own CRDs, with the same columns
 `kubectl get` shows.
 

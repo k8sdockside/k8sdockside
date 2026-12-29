@@ -455,7 +455,8 @@ func nodeCondition(u *unstructured.Unstructured) Cell {
 		tags = append(tags, Tag{Text: "Unknown", Tone: "error"})
 	}
 
-	if unschedulable, _, _ := unstructured.NestedBool(u.Object, "spec", "unschedulable"); unschedulable {
+	unschedulable, _, _ := unstructured.NestedBool(u.Object, "spec", "unschedulable")
+	if unschedulable {
 		tags = append(tags, Tag{Text: "SchedulingDisabled", Tone: "warn"})
 	}
 
@@ -463,6 +464,11 @@ func nodeCondition(u *unstructured.Unstructured) Cell {
 		c := asMap(raw)
 		kind := mapString(c, "type")
 		if kind == "" || kind == "Ready" || mapString(c, "status") != "True" {
+			continue
+		}
+		// kubectl 1.38 can record a drain as conditions, and only kubectl's own
+		// uncordon clears them. On a node taking pods again they are left over.
+		if !unschedulable && drainConditions[kind] {
 			continue
 		}
 		// A node with no network runs nothing that works; pressure is a node

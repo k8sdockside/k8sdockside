@@ -211,7 +211,8 @@ func TestLiveOverviewAndNamespaces(t *testing.T) {
 	// Each counter names the kind it counts, so the dashboard can open that
 	// kind's list when the tile is clicked -- and it has to be a kind the
 	// sidebar lists, or the click opens a tab on nothing.
-	wantKinds := map[string]string{"Nodes": KindNodes, "Pods": KindPods, "Deployments": KindDeployments, "Namespaces": KindNamespaces}
+	wantKinds := map[string]string{"Nodes": KindNodes, "Pods": KindPods, "Deployments": KindDeployments, "Namespaces": KindNamespaces,
+		"Stateful Sets": KindStatefulSet, "Daemon Sets": KindDaemonSets, "Jobs": KindJobs, "Volume Claims": KindPVCs}
 	for _, s := range overview.Stats {
 		t.Logf("  %s (%s): %d/%d", s.Label, s.Kind, s.Ready, s.Total)
 		if s.Kind != wantKinds[s.Label] {

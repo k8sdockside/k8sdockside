@@ -73,7 +73,12 @@ vi.mock('../../../bindings/github.com/k8sdockside/k8sdockside/internal/services'
         Ping: vi.fn().mockResolvedValue(undefined),
         CustomResourceKinds: vi.fn().mockResolvedValue([]),
     },
-    LogService: { Containers: vi.fn().mockResolvedValue([]), Open: vi.fn(), Close: vi.fn() },
+    LogService: {
+        Containers: vi.fn().mockResolvedValue([]),
+        Open: vi.fn(),
+        Close: vi.fn(),
+        Latest: vi.fn().mockResolvedValue({ from: '', to: '', entries: [], containers: 0, skipped: 0, partial: 0, truncated: false, failed: [] }),
+    },
     ThemeService: {
         List: vi.fn().mockResolvedValue({ themes: [], dir: '', folders: [], problems: [] }),
         Tokens: vi.fn().mockResolvedValue([]),
@@ -151,10 +156,14 @@ const OVERVIEW = {
     distribution: 'Talos',
     namespaces: ['default'],
     stats: [
-        { label: 'Nodes', kind: 'nodes', ready: 3, total: 3 },
-        { label: 'Pods', kind: 'pods', ready: 87, total: 88 },
-        { label: 'Deployments', kind: 'deployments', ready: 33, total: 33 },
-        { label: 'Namespaces', kind: 'namespaces', ready: 17, total: 17 },
+        { label: 'Nodes', kind: 'nodes', ready: 3, total: 3, tone: 'ok', note: '' },
+        { label: 'Pods', kind: 'pods', ready: 87, total: 88, tone: 'warn', note: '' },
+        { label: 'Deployments', kind: 'deployments', ready: 33, total: 33, tone: 'ok', note: '' },
+        { label: 'Namespaces', kind: 'namespaces', ready: 17, total: 17, tone: 'ok', note: '' },
+        { label: 'Stateful Sets', kind: 'statefulsets', ready: 4, total: 4, tone: 'ok', note: '' },
+        { label: 'Daemon Sets', kind: 'daemonsets', ready: 6, total: 6, tone: 'ok', note: '' },
+        { label: 'Jobs', kind: 'jobs', ready: 1, total: 9, tone: 'ok', note: '8 completed' },
+        { label: 'Volume Claims', kind: 'persistentvolumeclaims', ready: 5, total: 6, tone: 'error', note: '1 lost' },
     ],
     events: {
         kind: 'events',
@@ -184,6 +193,24 @@ test('a counter opens the list of what it counts', async () => {
     await page.getByRole('button', { name: /Pods/ }).click();
 
     expect(workspace.tabs.map((t) => [t.contextId, t.kind])).toContainEqual([PROD, 'pods']);
+});
+
+test('the key numbers are two rows of four, coloured as the backend says', async () => {
+    render(Dashboard, { contextId: PROD });
+    const jobs = page.getByRole('button', { name: /Jobs/ });
+    await expect.element(jobs).toMatchTextContent('1/9');
+    await expect.element(jobs).toMatchTextContent('8 completed');
+    // Most have finished, and that is not a warning.
+    await expect.element(jobs).toHaveClass('ok');
+
+    const tops = [...document.querySelectorAll('.stat')].map((el) => Math.round(el.getBoundingClientRect().top));
+    expect(tops).toHaveLength(8);
+    expect(new Set(tops.slice(0, 4)).size).toBe(1);
+    expect(new Set(tops.slice(4)).size).toBe(1);
+    expect(tops[4]).toBeGreaterThan(tops[0]!);
+
+    await jobs.click();
+    expect(workspace.tabs.map((t) => t.kind)).toContain('jobs');
 });
 
 test('an event opens on the Events page', async () => {
@@ -473,7 +500,7 @@ test('the restart history narrows to a period', async () => {
         expect(SettingsService.SetContextPrefs).toHaveBeenCalledWith(PROD, expect.objectContaining({ restartsPeriod: 7 })),
     );
 
-    await page.getByRole('button', { name: 'All' }).click();
+    await page.getByRole('group', { name: 'Restart history period' }).getByRole('button', { name: 'All' }).click();
     await expect.element(page.getByText('kube-scheduler-ht1')).toBeVisible();
     expect(workspace.restartsPeriodOf(PROD)).toBe(0);
 });

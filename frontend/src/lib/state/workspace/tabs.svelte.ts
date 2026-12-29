@@ -10,7 +10,7 @@ import { DEBUG_SESSION, LOCAL_SHELL, terminals, TOOL_CONSOLE, VM_CONSOLE } from 
 import type { DebugRequest } from '../debug.svelte';
 import { fields } from '../fields';
 import { views } from '../views';
-import { eventFocus } from '../eventfocus.svelte';
+import { eventFocus, logFocus, type LogLine } from '../eventfocus.svelte';
 import {
     CLUSTERS_TAB_ID,
     DETAILS_TAB_ID,
@@ -33,6 +33,7 @@ import {
     FLEET,
     COMPARE,
     EVENTS,
+    LOG_OVERVIEW,
     PLUGINS_GROUP,
     DEFINITIONS_GROUP,
     groupForKind,
@@ -146,6 +147,13 @@ export abstract class WorkspaceTabs extends WorkspaceContexts {
     openEvent(contextId: string, event: { namespace: string; name: string }): void {
         eventFocus.request(contextId, { event: { namespace: event.namespace, name: event.name } });
         this.openTab(contextId, EVENTS);
+    }
+
+    /** Opens the log overview on one line, as openEvent does the Events page on one event. */
+    openLogLine(contextId: string, line: LogLine): void {
+        const { at, namespace, pod, container, text } = line;
+        logFocus.request(contextId, { at, namespace, pod, container, text });
+        this.openTab(contextId, LOG_OVERVIEW);
     }
 
     /** Opens the Events page on the last hour's warnings, which is what the fleet view counts. */

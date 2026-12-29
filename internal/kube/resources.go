@@ -81,6 +81,10 @@ type Stat struct {
 	Kind  string `json:"kind"`
 	Ready int    `json:"ready"`
 	Total int    `json:"total"`
+	// Tone is ok, warn, error or muted; see keynumbers.go for what earns which.
+	Tone string `json:"tone"`
+	// Note is what the two numbers leave out, such as "3 completed".
+	Note string `json:"note"`
 }
 
 // PodTrouble counts the pods on a cluster that need someone to look at them.

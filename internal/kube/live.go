@@ -109,14 +109,18 @@ func (w *Watcher) Overview(kc Context) (Overview, error) {
 
 		out.Server = c.host
 
-		// Six reads that do not depend on one another, made at once: against
+		// Ten reads that do not depend on one another, made at once: against
 		// a cluster at the far end of a VPN each is a round trip, and one
 		// after another the dashboard waited for the sum of them rather than
 		// for the slowest.
 		var (
 			namespaces, nodes, pods, deployments []unstructured.Unstructured
+			stateful, daemons, jobs, claims      []unstructured.Unstructured
 			nsErr, nodesErr, podsErr, deployErr  error
-			version                              string
+
+			statefulErr, daemonsErr, jobsErr, claimsErr error
+
+			version string
 		)
 		parallel(
 			func() {
@@ -128,9 +132,14 @@ func (w *Watcher) Overview(kc Context) (Overview, error) {
 			func() { nodes, _, nodesErr = c.list(ctx, KindNodes, metav1.ListOptions{}) },
 			func() { pods, _, podsErr = c.list(ctx, KindPods, metav1.ListOptions{}) },
 			func() { deployments, _, deployErr = c.list(ctx, KindDeployments, metav1.ListOptions{}) },
+			func() { stateful, _, statefulErr = c.list(ctx, KindStatefulSet, metav1.ListOptions{}) },
+			func() { daemons, _, daemonsErr = c.list(ctx, KindDaemonSets, metav1.ListOptions{}) },
+			func() { jobs, _, jobsErr = c.list(ctx, KindJobs, metav1.ListOptions{}) },
+			func() { claims, _, claimsErr = c.list(ctx, KindPVCs, metav1.ListOptions{}) },
 			func() { out.Events = c.eventTable(ctx) },
 		)
 		out.Version = version
+		// The rest are allowed to fail, and their counters say so.
 		for _, err := range []error{nsErr, nodesErr, podsErr} {
 			if err != nil {
 				return err
@@ -151,32 +160,17 @@ func (w *Watcher) Overview(kc Context) (Overview, error) {
 		}
 		out.Distribution = distributionOf(nodes)
 
-		podsRunning := 0
-		for i := range pods {
-			if nestedString(&pods[i], "status", "phase") == "Running" {
-				podsRunning++
-			}
-		}
 		out.Pods = podTrouble(pods)
 
-		// Deployments are allowed to fail: a role that cannot list them still
-		// sees its nodes and pods.
-		deployTotal, deployReady := 0, 0
-		if deployErr == nil {
-			for i := range deployments {
-				d := &deployments[i]
-				deployTotal++
-				if nestedInt(d, "status", "readyReplicas") >= nestedInt(d, "spec", "replicas") {
-					deployReady++
-				}
-			}
-		}
-
 		out.Stats = []Stat{
-			{Label: "Nodes", Kind: KindNodes, Ready: nodesReady, Total: len(nodes)},
-			{Label: "Pods", Kind: KindPods, Ready: podsRunning, Total: len(pods)},
-			{Label: "Deployments", Kind: KindDeployments, Ready: deployReady, Total: deployTotal},
-			{Label: "Namespaces", Kind: KindNamespaces, Ready: len(out.Namespaces), Total: len(out.Namespaces)},
+			newStat("Nodes", KindNodes, nodesReady, len(nodes)),
+			podStat(pods, out.Pods),
+			countStat("Deployments", KindDeployments, deployments, deployErr, replicasReady),
+			newStat("Namespaces", KindNamespaces, len(out.Namespaces), len(out.Namespaces)),
+			countStat("Stateful Sets", KindStatefulSet, stateful, statefulErr, replicasReady),
+			countStat("Daemon Sets", KindDaemonSets, daemons, daemonsErr, daemonsReady),
+			jobStat(jobs, jobsErr),
+			claimStat(claims, claimsErr),
 		}
 		// Capacity and requests are deliberately not computed here: they are
 		// the Budget's, which counts them for a node and a namespace as well
@@ -206,9 +200,10 @@ func parallel(fns ...func()) {
 	wg.Wait()
 }
 
-// dashboardEvents is how many rows the dashboard panel shows. Enough to be
-// worth sorting, few enough not to become the whole page.
-const dashboardEvents = 12
+// dashboardEvents is how many rows the dashboard panel is given. It shows a few
+// and reveals the rest on request, so this is how far back it can be taken
+// before the Events page is the better place.
+const dashboardEvents = 500
 
 // eventTable is the dashboard's events panel: the same table the events tab
 // renders, through the same columns and the same ordering, then capped.
@@ -218,7 +213,9 @@ const dashboardEvents = 12
 func (c *clusterClient) eventTable(ctx context.Context) Table {
 	empty := Table{Kind: KindEvents, Columns: []string{}, Rows: []Row{}}
 
-	items, namespaced, err := c.list(ctx, KindEvents, metav1.ListOptions{Limit: 500})
+	// Without a limit: the API server lists by name, so a limit would keep the
+	// first few by name rather than the newest.
+	items, namespaced, err := c.list(ctx, KindEvents, metav1.ListOptions{})
 	if err != nil {
 		empty.Error = err.Error()
 		return empty

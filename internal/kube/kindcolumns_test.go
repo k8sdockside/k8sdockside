@@ -1,6 +1,7 @@
 package kube
 
 import (
+	"strings"
 	"testing"
 )
 
@@ -9,7 +10,7 @@ import (
 // read straight off a field.
 
 func TestEveryKindKubernetesServesIsOffered(t *testing.T) {
-	// The persisted, listable kinds of k8s.io/api v0.37, by the group and kind
+	// The persisted, listable kinds of k8s.io/api v0.38, by the group and kind
 	// the cluster serves them as. ComponentStatus is left out on purpose: it
 	// is deprecated and cannot be watched, and a live table is a watch.
 	want := []struct{ group, kind string }{
@@ -180,6 +181,52 @@ func TestPodGroupsNameTheirPolicy(t *testing.T) {
 	})
 	want(t, basic, "Policy", "Basic")
 	want(t, basic, "Status", "Pending")
+}
+
+func TestCompositePodGroupsSayWhetherTheyAreScheduled(t *testing.T) {
+	group := map[string]any{
+		"metadata": map[string]any{"name": "train", "namespace": "ml"},
+		"spec":     map[string]any{"schedulingPolicy": map[string]any{"gang": map[string]any{"minGroupCount": int64(2)}}},
+	}
+	want(t, project(t, KindCompositePodGroups, true, group), "Status", "Pending")
+
+	group["status"] = map[string]any{"conditions": []any{
+		map[string]any{"type": "CompositePodGroupInitiallyScheduled", "status": "True"},
+	}}
+	cells := project(t, KindCompositePodGroups, true, group)
+	want(t, cells, "Status", "Scheduled")
+	want(t, cells, "Policy", "Gang (min 2)")
+}
+
+func TestWorkloadsNameTheirCompositeTemplates(t *testing.T) {
+	cells := project(t, KindWorkloads, true, map[string]any{
+		"metadata": map[string]any{"name": "train", "namespace": "ml"},
+		"spec":     map[string]any{"compositePodGroupTemplates": []any{map[string]any{"name": "replicas"}}},
+	})
+	want(t, cells, "Pod Groups", "replicas")
+}
+
+// kubectl 1.38 can leave its drain conditions on a node uncordoned some other way.
+func TestDrainConditionsShowOnlyWhileCordoned(t *testing.T) {
+	node := func(cordoned bool) map[string]any {
+		return map[string]any{
+			"metadata": map[string]any{"name": "worker-1"},
+			"spec":     map[string]any{"unschedulable": cordoned},
+			"status": map[string]any{"conditions": []any{
+				map[string]any{"type": "Ready", "status": "True"},
+				map[string]any{"type": "Drained", "status": "True"},
+			}},
+		}
+	}
+	if got := nodeCondition(obj(node(true))).Text; !strings.Contains(got, "Drained") {
+		t.Errorf("a drained node reads %q", got)
+	}
+	if got := nodeCondition(obj(node(false))).Text; got != "Ready" {
+		t.Errorf("a node taking pods again reads %q, want Ready", got)
+	}
+	if got := conditionMeaning("DrainInProgress", "False"); got != "info" {
+		t.Errorf("a node not being drained has tone %q, want info", got)
+	}
 }
 
 func TestEvictionsSayWhoTheyAreWaitingOn(t *testing.T) {

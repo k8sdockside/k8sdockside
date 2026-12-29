@@ -37,7 +37,28 @@ const (
 	overviewAtOnce = 12
 	// overviewTimeout bounds the whole read. What has arrived by then is shown.
 	overviewTimeout = 30 * time.Second
+
+	// latestLines is how many lines the dashboard lists. It is also how many
+	// are read of each container: the newest lines overall cannot include more
+	// than that many from any one, so reading further back would be wasted.
+	latestLines = 20
+	// deepTail and deepLines are the same two bounds once the reader has asked
+	// for more, or for one level only: the errors among a container's last
+	// twenty lines are usually none.
+	deepTail  int64 = 200
+	deepLines int   = 500
+	// latestMinutes is how far back they may come from. Long enough that a
+	// quiet cluster still has something to show.
+	latestMinutes = 60
 )
+
+// logBounds is how much one reading takes: lines of each container, and lines
+// in all, of one level alone unless that is empty.
+type logBounds struct {
+	tail  int64
+	lines int
+	level string
+}
 
 // The severities a line is sorted into. A line that does not say is left
 // unmarked rather than guessed at.
@@ -98,6 +119,24 @@ func (w *Watcher) LogOverview(kc Context, namespaces []string, minutes int) (Log
 	if minutes <= 0 {
 		minutes = 15
 	}
+	return w.readLogs(kc, namespaces, minutes, logBounds{tail: overviewTail, lines: overviewLines})
+}
+
+// LatestLogs reads the newest few lines of the whole cluster, for the
+// dashboard. It asks as many containers as an overview does, but for so little
+// of each that it can be repeated while the page is open. Deep reads further
+// back, which one level alone always needs.
+func (w *Watcher) LatestLogs(kc Context, level string, deep bool) (LogOverview, error) {
+	bounds := logBounds{tail: latestLines, lines: latestLines}
+	if deep || level != "" {
+		bounds = logBounds{tail: deepTail, lines: deepLines, level: level}
+	}
+	return w.readLogs(kc, nil, latestMinutes, bounds)
+}
+
+// readLogs is the reading behind both: it lists the pods, picks the containers
+// and gathers what they logged, within the bounds given.
+func (w *Watcher) readLogs(kc Context, namespaces []string, minutes int, bounds logBounds) (LogOverview, error) {
 	now := time.Now()
 	from := now.Add(-time.Duration(minutes) * time.Minute)
 	out := LogOverview{
@@ -131,10 +170,10 @@ func (w *Watcher) LogOverview(kc Context, namespaces []string, minutes int) (Log
 				Container:    src.container,
 				Timestamps:   true,
 				SinceSeconds: &since,
-				TailLines:    ptr(overviewTail),
+				TailLines:    ptr(bounds.tail),
 			}).Stream(ctx)
 		}
-		out.gather(ctx, sources, read)
+		out.gather(ctx, sources, bounds, read)
 		return nil
 	})
 	return out, err
@@ -177,7 +216,7 @@ func pickSources(all []logSource, limit int) ([]logSource, int) {
 
 // gather reads the sources a few at a time into the overview. One that cannot
 // be read is listed as failed and costs the others nothing.
-func (o *LogOverview) gather(ctx context.Context, sources []logSource, open func(context.Context, logSource) (io.ReadCloser, error)) {
+func (o *LogOverview) gather(ctx context.Context, sources []logSource, bounds logBounds, open func(context.Context, logSource) (io.ReadCloser, error)) {
 	var (
 		mu    sync.Mutex
 		wait  sync.WaitGroup
@@ -199,28 +238,33 @@ func (o *LogOverview) gather(ctx context.Context, sources []logSource, open func
 			if err == nil {
 				o.Containers++
 			}
-			if int64(len(entries)) >= overviewTail {
+			if int64(len(entries)) >= bounds.tail {
 				o.Partial++
+			}
+			// After the count above: a container is read as far back whatever
+			// is kept of it.
+			if bounds.level != "" {
+				entries = slices.DeleteFunc(entries, func(e LogEntry) bool { return e.Level != bounds.level })
 			}
 			o.Entries = append(o.Entries, entries...)
 			// Cut back as it grows rather than once at the end, so a large
 			// cluster does not hold every line it was sent.
-			if len(o.Entries) > 2*overviewLines {
-				o.trim()
+			if len(o.Entries) > 2*bounds.lines {
+				o.trim(bounds.lines)
 			}
 		}()
 	}
 	wait.Wait()
-	o.trim()
+	o.trim(bounds.lines)
 	slices.SortFunc(o.Failed, func(a, b LogFailure) int {
 		return cmp.Or(cmp.Compare(a.Namespace, b.Namespace), cmp.Compare(a.Pod, b.Pod), cmp.Compare(a.Container, b.Container))
 	})
 }
 
 // trim puts the entries in order and drops the oldest beyond the limit.
-func (o *LogOverview) trim() {
+func (o *LogOverview) trim(limit int) {
 	slices.SortStableFunc(o.Entries, func(a, b LogEntry) int { return a.at.Compare(b.at) })
-	if over := len(o.Entries) - overviewLines; over > 0 {
+	if over := len(o.Entries) - limit; over > 0 {
 		o.Entries = slices.Clone(o.Entries[over:])
 		o.Truncated = true
 	}

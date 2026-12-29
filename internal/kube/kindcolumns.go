@@ -246,7 +246,12 @@ var workloadAPIColumns = []column{
 		return plain(nestedString(u, "spec", "controllerRef", "kind") + "/" + name)
 	}},
 	{Name: "Pod Groups", From: func(u *unstructured.Unstructured) Cell {
-		return plain(joinStrings(fieldOfEach(nestedSlice(u, "spec", "podGroupTemplates"), "name"), 3))
+		// A workload is made of one kind of template or the other, never both.
+		templates := nestedSlice(u, "spec", "podGroupTemplates")
+		if len(templates) == 0 {
+			templates = nestedSlice(u, "spec", "compositePodGroupTemplates")
+		}
+		return plain(joinStrings(fieldOfEach(templates, "name"), 3))
 	}},
 	ageColumn,
 }
@@ -270,6 +275,9 @@ var compositePodGroupColumns = []column{
 	{Name: "Policy", From: schedulingPolicy("minGroupCount")},
 	{Name: "Priority Class", Path: ".spec.priorityClassName"},
 	ageColumn,
+	{Name: "Status", From: conditionStates(toned("Pending", "warn"),
+		conditionState{"CompositePodGroupInitiallyScheduled", "Scheduled", "ok"},
+	)},
 }
 
 // schedulingPolicy reads a pod group's policy: "Gang (min 4)" or "Basic". The

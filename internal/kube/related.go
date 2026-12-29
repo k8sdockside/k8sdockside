@@ -94,10 +94,21 @@ var negativeConditions = map[string]bool{
 	"Suspended":          true,
 }
 
+// drainConditions are what kubectl 1.38 can write on a node it drains. They
+// record what somebody chose to do, so neither status is good or bad news: a
+// node that is not drained is an ordinary node, not one with a warning.
+var drainConditions = map[string]bool{
+	"DrainInProgress": true,
+	"Drained":         true,
+}
+
 // conditionMeaning says what a condition's status means. True is good unless the
 // condition names a problem; False is a warning rather than an error, because
 // "not yet Complete" is not a failure.
 func conditionMeaning(kind, status string) string {
+	if drainConditions[kind] {
+		return "info"
+	}
 	bad := negativeConditions[kind]
 	switch status {
 	case "True":
