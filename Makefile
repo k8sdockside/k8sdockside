@@ -507,6 +507,48 @@ precheck: ## Run every check CI runs (Go, frontend, chart, security) -- use befo
 	done; \
 	printf "\n$(GREEN)$(BOLD)✓ precheck passed in $$((SECONDS - start))s -- all %d checks green$(RESET)\n" $(words $(PRECHECK_STEPS))
 
+# The plugins are repositories of their own, cloned next to this one. This checks
+# each the way its own CI does, but against the plugincheck built from this
+# working tree, so a change to the core that breaks a plugin shows here first.
+# A folder counts as a plugin when it has a plugin.json; one with a package.json
+# too has types, tests and a built ui/ to check. PLUGINS="calico talos" picks some.
+PLUGINS_DIR ?= ..
+PLUGINS ?= $(sort $(patsubst $(PLUGINS_DIR)/%/plugin.json,%,$(wildcard $(PLUGINS_DIR)/*/plugin.json)))
+PLUGIN_JOBS ?= 4
+PLUGINCHECK = $(LOCALBIN)/plugincheck
+PLUGIN_CHECKS = $(addprefix precheck-plugin-,$(PLUGINS))
+
+.PHONY: precheck-plugins
+precheck-plugins: $(LOCALBIN) ## Check the plugins cloned next to this repo against this working tree (PLUGINS="a b" for some).
+	@[ -n "$(strip $(PLUGINS))" ] || { printf "$(RED)✗ no plugins found in $(PLUGINS_DIR)$(RESET)\n"; exit 1; }
+	@go build -o "$(PLUGINCHECK)" ./cmd/plugincheck
+	@start=$$SECONDS; \
+	$(MAKE) --no-print-directory -k -j$(PLUGIN_JOBS) $(PLUGIN_CHECKS) || { \
+		printf "\n$(RED)$(BOLD)✗ precheck-plugins failed, see above$(RESET)\n"; \
+		exit 1; \
+	}; \
+	printf "\n$(GREEN)$(BOLD)✓ precheck-plugins passed in $$((SECONDS - start))s -- all %d plugins green$(RESET)\n" $(words $(PLUGINS))
+
+# One plugin, its output shown only when it fails. Dependencies are installed
+# when they are missing or older than the lockfile, from the lockfile as CI does.
+.PHONY: $(PLUGIN_CHECKS)
+$(PLUGIN_CHECKS): precheck-plugin-%:
+	@if out=$$( { \
+		"$(PLUGINCHECK)" "$(PLUGINS_DIR)/$*" && \
+		if [ -f "$(PLUGINS_DIR)/$*/package.json" ]; then \
+			cd "$(PLUGINS_DIR)/$*" && \
+			if [ ! -f node_modules/.package-lock.json ] || [ package-lock.json -nt node_modules/.package-lock.json ]; then \
+				npm ci --no-audit --no-fund; \
+			fi && \
+			npm run check; \
+		fi; \
+	} 2>&1 ); then \
+		printf "$(GREEN)✓ $*$(RESET)\n"; \
+	else \
+		printf "$(RED)✗ $*$(RESET)\n%s\n" "$$out"; \
+		exit 1; \
+	fi
+
 # go-install-tool will 'go install' any package with custom target and name of binary, if it doesn't exist
 # $1 - target path with name of binary
 # $2 - package url which can be installed

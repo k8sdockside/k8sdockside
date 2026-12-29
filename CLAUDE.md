@@ -35,6 +35,7 @@ make lint-frontend     # svelte-check
 make test-frontend     # vitest: *.test.ts in jsdom, *.browser.test.ts in Chromium
 make helm-lint         # chart lint with every ci/*-values.yaml
 make precheck          # everything CI runs. Run it before saying "done" on a large change.
+make precheck-plugins  # the plugins cloned next to this repo, checked against this working tree
 ```
 
 Run a single Go test with `go test ./internal/<pkg>/ -run <Name>`. The live

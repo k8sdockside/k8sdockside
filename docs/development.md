@@ -32,6 +32,7 @@ make lint            # golangci-lint
 make lint-frontend   # svelte-check
 make audit           # gosec + govulncheck + npm audit
 make precheck        # everything CI checks, in one go -- run before you push
+make precheck-plugins # the plugins cloned next to this repo, against this working tree
 make help            # every target
 ```
 
@@ -40,6 +41,14 @@ Go builds, the Go tests, the bindings, the frontend's type check, tests and
 bundle, the Helm chart checks and the security scans, and stops at the first
 one that fails. It needs the same tools as CI: the `wails3` CLI, the frontend's
 `node_modules`, Playwright's Chromium, and helm.
+
+`make precheck-plugins` does the same for the plugins cloned next to this
+repository: `plugincheck`, built from your working tree, on every folder with a
+`plugin.json`, and `npm run check` where there is a `package.json`. Run it after
+changing the manifest format or the SDK. It installs a plugin's `node_modules`
+when they are missing or older than its lockfile, and goes on past a failure so
+you see every plugin that broke. `make precheck-plugins PLUGINS="calico talos"`
+checks only those.
 
 There is also a server mode that runs the app as an HTTP server behind its own
 sign-in, with no native GUI dependencies — what the container image and the Helm
