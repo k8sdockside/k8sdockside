@@ -206,7 +206,7 @@
         "repo": "https://github.com/k8sdockside/calico.git",
         "author": "K8s Dockside",
         "authorUrl": "https://github.com/k8sdockside",
-        "detect": ["crd:ippools.crd.projectcalico.org"],
+        "detect": ["crd:ippools.crd.projectcalico.org", "crd:ippools.projectcalico.org"],
         "links": [
             { "label": "projectcalico.org", "url": "https://www.projectcalico.org" },
             { "label": "GitHub", "url": "https://github.com/projectcalico/calico" }
